@@ -139,7 +139,7 @@
   border-color: #ffc596;
 }
 #fire {
-  right: calc(var(--edge) + 3vw);
+  right: calc(var(--edge) + 3cqw);
   bottom: calc(var(--base) + 42px);
   width: 105px;
   height: 105px;
@@ -152,16 +152,16 @@
   stroke-width: 1.4;
 }
 #ads {
-  left: calc(var(--edge) + 3vw);
+  left: calc(var(--edge) + 3cqw);
   bottom: calc(var(--base) + 48px);
 }
 #pulse {
-  left: calc(var(--edge) + 3vw + 82px);
+  left: calc(var(--edge) + 3cqw + 82px);
   bottom: calc(var(--base) + 12px);
   border-color: var(--ice);
 }
 #reload {
-  right: calc(var(--edge) + 3vw + 120px);
+  right: calc(var(--edge) + 3cqw + 120px);
   bottom: calc(var(--base) + 10px);
 }
 #controls {
@@ -242,7 +242,7 @@ summary {
 .sheet a {
   color: var(--ice);
 }
-@media (max-width: 700px), (max-height: 500px) {
+@media screen {
   #score {
     font-size: 22px;
   }
@@ -279,13 +279,13 @@ summary {
     height: 19px;
   }
   #reload {
-    right: calc(var(--edge) + 3vw + 102px);
+    right: calc(var(--edge) + 3cqw + 102px);
   }
   #pulse {
-    left: calc(var(--edge) + 3vw + 70px);
+    left: calc(var(--edge) + 3cqw + 70px);
   }
 }
-@media (orientation: portrait) {
+@media screen {
   #fire {
     bottom: calc(var(--base) + 102px);
   }
@@ -294,11 +294,11 @@ summary {
   }
   #pulse {
     bottom: calc(var(--base) + 39px);
-    left: calc(var(--edge) + 4vw);
+    left: calc(var(--edge) + 4cqw);
   }
   #reload {
     bottom: calc(var(--base) + 28px);
-    right: calc(var(--edge) + 7vw);
+    right: calc(var(--edge) + 7cqw);
   }
   #vitals {
     bottom: calc(var(--base) + 5px);
@@ -307,26 +307,5 @@ summary {
 @media (max-width: 380px) {
   #link span {
     display: none;
-  }
-}
-@media (max-height: 420px) and (orientation: landscape) {
-  #app.preview .sheet {
-    margin-left: auto;
-    width: 33%;
-    padding: 10px;
-  }
-  #app.preview .action {
-    font-size: 16px;
-    height: 38px;
-    padding: 0 12px;
-  }
-  #app.preview .sheet p {
-    font-size: 11px;
-  }
-  #app.preview .sheet .label {
-    font-size: 10px;
-  }
-  #app.preview .sheet .plain {
-    font-size: 12px;
   }
 }

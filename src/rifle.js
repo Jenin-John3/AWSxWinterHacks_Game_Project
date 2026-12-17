@@ -73,13 +73,28 @@ function material() {
   };
   return m;
 }
-function rifleBody(m) {
+function rifleBody(m, gun) {
+  const compact = gun === 1,
+    precision = gun === 2;
+  const steel = compact ? 0x336a70 : precision ? 0x727665 : 0x38414a;
+  const oxide = compact ? 0x203039 : precision ? 0x353b36 : 0x252a30;
+  const ember = compact ? 0x34eaca : precision ? 0xe7ba5c : 0xeb6225;
   return batch(m, (b, c, put) => {
     // Barrel, brake and segmented handguard.
     c(steel, 0, 0, -0.67, 0.018, 0.36);
     c(carbon, 0, 0, -0.835, 0.031, 0.095, 12);
     for (let i = 0; i < 4; i++)
       c(i === 0 ? edge : oxide, 0, 0, -0.87 + i * 0.019, 0.033, 0.008, 12);
+    if (compact) {
+      c(black, 0, 0, -0.783, 0.047, 0.232, 18);
+      for (let i = 0; i < 6; i++)
+        c(i === 0 ? ember : steel, 0, 0, -0.888 + 0.018 * i, 0.048, 0.006, 18);
+    } else if (precision) {
+      c(edge, 0, 0, -0.955, 0.023, 0.45);
+      c(carbon, 0, 0, -1.19, 0.043, 0.18, 12);
+      for (let i = 0; i < 4; i++)
+        c(i === 3 ? ember : edge, 0, 0, -1.26 + i * 0.04, 0.045, 0.013, 12);
+    }
     b(steel, 0, 0, -0.415, 0.089, 0.108, 0.41, 0.025);
     for (const s of [-1, 1]) {
       b(carbon, s * 0.043, 0.002, -0.426, 0.009, 0.058, 0.347, 0.004);
@@ -139,38 +154,109 @@ function rifleBody(m) {
     b(black, 0, 0.133, -0.595, 0.005, 0.043, 0.012);
     // Reflex optic, open center, protective hood, knobs and bolted mount.
     b(carbon, 0, 0.115, 0, 0.133, 0.045, 0.182, 0.009);
-    b(steel, 0, 0.138, 0, 0.138, 0.024, 0.142, 0.006);
-    b(black, 0, 0.149, 0.016, 0.119, 0.019, 0.137, 0.006);
-    for (const s of [-1, 1]) {
-      b(oxide, s * 0.061, 0.199, 0.012, 0.019, 0.106, 0.098, 0.006);
-      b(steel, s * 0.061, 0.199, 0.057, 0.021, 0.103, 0.012, 0.004);
-      b(black, s * 0.05, 0.202, 0.01, 0.006, 0.082, 0.092, 0.002);
-      b(
-        oxide,
-        s * 0.051,
-        0.25,
-        0.012,
-        0.02,
-        0.042,
-        0.095,
-        0.005,
-        0,
-        0,
-        s * 0.72,
-      );
-      c(carbon, s * 0.078, 0.177, 0.011, 0.023, 0.024, 20, 0, 0, Math.PI / 2);
-      c(edge, s * 0.092, 0.177, 0.011, 0.016, 0.006, 16, 0, 0, Math.PI / 2);
-      c(black, s * 0.096, 0.177, 0.011, 0.01, 0.005, 6, 0, 0, Math.PI / 2);
-      c(black, s * 0.049, 0.116, 0.094, 0.011, 0.006, 12);
-      c(edge, s * 0.049, 0.116, 0.098, 0.006, 0.003, 6);
-      b(ember, s * 0.064, 0.2, 0.065, 0.013, 0.004, 0.003);
+    if (precision) {
+      // Hollow rings, turrets and an amber focus index on a magnifying optic.
+      const ring = (z, r, t, col) =>
+        put(new T.TorusGeometry(r, t, 8, 36), col, 0, 0.207, z);
+      for (const z of [
+        -0.215, -0.195, -0.168, -0.12, -0.06, 0, 0.042, 0.069, 0.084,
+      ])
+        ring(z, 0.087, 0.012, z === 0.069 ? ember : oxide);
+      for (let i = 0; i < 32; i++) {
+        const a = (i * Math.PI) / 16;
+        b(
+          carbon,
+          Math.sin(a) * 0.087,
+          0.207 + Math.cos(a) * 0.087,
+          -0.059,
+          0.018,
+          0.014,
+          0.29,
+          0,
+          0,
+          0,
+          -a,
+        );
+        b(
+          i % 4 ? steel : edge,
+          Math.sin(a) * 0.101,
+          0.207 + Math.cos(a) * 0.101,
+          0.056,
+          0.009,
+          0.009,
+          0.043,
+          0,
+          0,
+          0,
+          -a,
+        );
+      }
+      c(carbon, 0, 0.312, -0.09, 0.035, 0.057, 24, 0);
+      c(steel, 0, 0.339, -0.09, 0.038, 0.014, 24, 0);
+      c(ember, 0, 0.334, -0.09, 0.04, 0.003, 24, 0);
+      c(oxide, 0.112, 0.207, -0.091, 0.036, 0.046, 16, 0, 0, Math.PI / 2);
+      b(black, 0, 0.112, 0.107, 0.103, 0.029, 0.024, 0.004);
+    } else if (compact) {
+      // An open micro sight with a shallow protective rim.
+      b(black, 0, 0.14, 0.021, 0.107, 0.032, 0.11, 0.005);
+      for (const s of [-1, 1]) {
+        b(steel, s * 0.063, 0.199, 0.017, 0.016, 0.116, 0.061, 0.004);
+        b(black, s * 0.063, 0.199, 0.05, 0.017, 0.118, 0.01, 0.003);
+        b(ember, s * 0.063, 0.208, 0.056, 0.016, 0.005, 0.004);
+        b(
+          oxide,
+          s * 0.05,
+          0.253,
+          0.014,
+          0.052,
+          0.014,
+          0.066,
+          0.004,
+          0,
+          0,
+          -s * 0.52,
+        );
+        b(ember, s * 0.05, 0.166, 0.056, 0.016, 0.005, 0.004);
+      }
+      b(steel, 0, 0.263, 0.019, 0.073, 0.012, 0.063, 0.004);
+      b(ember, 0, 0.163, 0.055, 0.028, 0.003, 0.004);
+      b(steel, 0, 0.045, 0.282, 0.14, 0.049, 0.142, 0.009);
+      for (let i = 0; i < 4; i++)
+        b(ember, 0, 0.071, 0.261 + i * 0.009, 0.11, 0.006, 0.004);
+    } else {
+      b(steel, 0, 0.138, 0, 0.138, 0.024, 0.142, 0.006);
+      b(black, 0, 0.149, 0.016, 0.119, 0.019, 0.137, 0.006);
+      for (const s of [-1, 1]) {
+        b(oxide, s * 0.061, 0.199, 0.012, 0.019, 0.106, 0.098, 0.006);
+        b(steel, s * 0.061, 0.199, 0.057, 0.021, 0.103, 0.012, 0.004);
+        b(black, s * 0.05, 0.202, 0.01, 0.006, 0.082, 0.092, 0.002);
+        b(
+          oxide,
+          s * 0.051,
+          0.25,
+          0.012,
+          0.02,
+          0.042,
+          0.095,
+          0.005,
+          0,
+          0,
+          s * 0.72,
+        );
+        c(carbon, s * 0.078, 0.177, 0.011, 0.023, 0.024, 20, 0, 0, Math.PI / 2);
+        c(edge, s * 0.092, 0.177, 0.011, 0.016, 0.006, 16, 0, 0, Math.PI / 2);
+        c(black, s * 0.096, 0.177, 0.011, 0.01, 0.005, 6, 0, 0, Math.PI / 2);
+        c(black, s * 0.049, 0.116, 0.094, 0.011, 0.006, 12);
+        c(edge, s * 0.049, 0.116, 0.098, 0.006, 0.003, 6);
+        b(ember, s * 0.064, 0.2, 0.065, 0.013, 0.004, 0.003);
+      }
+      b(oxide, 0, 0.262, 0.012, 0.093, 0.018, 0.098, 0.007);
+      b(steel, 0, 0.263, 0.058, 0.092, 0.015, 0.012, 0.004);
+      b(black, 0, 0.253, 0.022, 0.083, 0.006, 0.077, 0.002);
+      b(carbon, 0, 0.118, 0.098, 0.061, 0.033, 0.015, 0.004);
+      for (let i = -1; i <= 1; i++)
+        b(i === 0 ? ember : edge, i * 0.014, 0.119, 0.106, 0.008, 0.009, 0.002);
     }
-    b(oxide, 0, 0.262, 0.012, 0.093, 0.018, 0.098, 0.007);
-    b(steel, 0, 0.263, 0.058, 0.092, 0.015, 0.012, 0.004);
-    b(black, 0, 0.253, 0.022, 0.083, 0.006, 0.077, 0.002);
-    b(carbon, 0, 0.118, 0.098, 0.061, 0.033, 0.015, 0.004);
-    for (let i = -1; i <= 1; i++)
-      b(i === 0 ? ember : edge, i * 0.014, 0.119, 0.106, 0.008, 0.009, 0.002);
     // White winter tape around the handguard.
     for (let i = 0; i < 3; i++)
       b(
@@ -336,7 +422,9 @@ export function createWeapon(canvas) {
     }),
   );
   lens.position.set(0, 0.204, 0.024);
-  group.add(rifleBody(m), hand, mag, lens);
+  let active = 0;
+  const bodies = [rifleBody(m, 0)];
+  group.add(bodies[0], hand, mag, lens);
   scene.add(group, new T.HemisphereLight(0xe3f2ff, 0x657482, 1.65));
   const sun = new T.DirectionalLight(0xffedd2, 2.1);
   sun.position.set(-2, 4, 1);
@@ -371,9 +459,66 @@ export function createWeapon(canvas) {
     c(brass, 0, 0, 0, 0.009, 0.056, 9);
     c(oxide, 0, 0, 0.026, 0.01, 0.004, 9);
   });
-  scene.add(shell);
-  let width, height;
-  return function draw({ w, h, t, ads, aimPoint, kick, shot, reload, down }) {
+  const shells = [shell, shell.clone(), shell.clone()];
+  for (const s of shells) {
+    s.userData.time = -1e5;
+    scene.add(s);
+  }
+  const puffs = Array.from({ length: 5 }, () => {
+    const puff = new T.Sprite(
+      new T.SpriteMaterial({
+        map: flash.material.map,
+        color: 0xa4bbcc,
+        transparent: true,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        opacity: 0.15,
+      }),
+    );
+    scene.add(puff);
+    return puff;
+  });
+  let width,
+    height,
+    previousShot = -1e5,
+    casing = 0;
+  return function draw({
+    w,
+    h,
+    t,
+    ads,
+    aimPoint,
+    kick,
+    shot,
+    reload,
+    down,
+    gun = 0,
+    motion = 0,
+  }) {
+    if (active !== gun) {
+      bodies[active].visible = false;
+      if (!bodies[gun]) {
+        bodies[gun] = rifleBody(m, gun);
+        group.add(bodies[gun]);
+      }
+      bodies[gun].visible = true;
+      active = gun;
+      lens.geometry.dispose();
+      lens.geometry =
+        gun === 2
+          ? new T.CircleGeometry(0.077, 36)
+          : new T.PlaneGeometry(gun === 1 ? 0.109 : 0.098, 0.099);
+      lens.material.color.setHex([0x48acc2, 0x63f7c6, 0xffd472][gun]);
+      lens.position.z = gun === 2 ? 0.083 : 0.024;
+      group.scale.z = [1, 0.79, 1.04][gun];
+      mag.scale.set(
+        gun === 1 ? 0.68 : 1,
+        gun === 2 ? 0.66 : 1,
+        gun === 1 ? 0.82 : 1,
+      );
+      flash.position.z = gun === 2 ? -1.32 : -0.93;
+      light.position.z = flash.position.z;
+    }
     if (w !== width || h !== height) {
       width = w;
       height = h;
@@ -399,33 +544,63 @@ export function createWeapon(canvas) {
       dip = Math.sin(Math.PI * reload);
     const side = Math.min(1, (w / h) * 0.94),
       portrait = 1 - Math.min(1, w / h);
-    const sway = Math.sin(t * 0.0023) * 0.003;
+    const sway =
+      Math.sin(t * 0.0023) * 0.003 + motion * Math.sin(t * 0.008) * 0.013;
+    const lift = motion * Math.sin(t * 0.016) * 0.006;
     group.position.set(
       hip * (0.185 * side + sway) + dip * 0.065,
       -0.207 +
-        hip * (-0.096 - portrait * 0.116 + sway) -
+        hip * (-0.096 - portrait * 0.116 + sway + lift) -
         dip * 0.119 -
         down * 0.45,
-      -0.49 - hip * (0.085 + portrait * 0.38) + kick * 0.045 - dip * 0.048,
+      -0.49 -
+        (gun === 2 ? 0.085 : 0) -
+        hip * (0.085 + portrait * 0.38) +
+        kick * 0.045 -
+        dip * 0.048,
     );
     group.rotation.set(
       hip * 0.112 + kick * 0.044 - dip * 0.12 - down * 0.52,
       hip * 0.165 * side + dip * 0.12,
-      -0.055 * hip + dip * 1.07 + kick * 0.022,
+      hip * (-0.055 + sway) + dip * 1.07 + kick * 0.022,
     );
     mag.position.y = -0.32 * Math.pow(dip, 3);
     hand.position.set(0.015 * dip, -0.22 * dip, 0.24 * dip);
-    light.intensity = shot < 58 ? 1.25 * (1 - shot / 58) : 0;
-    flash.visible = shot < 49;
-    flash.scale.setScalar(0.43 + Math.random() * 0.24);
-    shell.visible = shot < 260;
-    if (shell.visible) {
-      shell.position.set(
-        0.17 + shot * 0.0029,
-        -0.21 + shot * 0.0035 - shot * shot * 0.000012,
-        -0.53 + shot * 0.00075,
+    light.intensity = shot < 66 ? [1.25, 0.73, 2.1][gun] * (1 - shot / 66) : 0;
+    flash.visible = shot < 58;
+    flash.scale.setScalar((0.43 + Math.random() * 0.24) * [1, 0.68, 1.51][gun]);
+    if (shot < 150 && Math.abs(t - shot - previousShot) > 2) {
+      previousShot = t - shot;
+      const brass = shells[casing++ % shells.length];
+      brass.userData.time = t - shot;
+      brass.userData.x = 0.064 + hip * 0.062;
+      brass.userData.y = -0.21 - hip * 0.095;
+      brass.scale.setScalar([1, 0.75, 1.2][gun]);
+    }
+    for (const s of shells) {
+      const age = t - s.userData.time;
+      s.visible = age < 310;
+      if (!s.visible) continue;
+      s.position.set(
+        s.userData.x + age * 0.00079,
+        s.userData.y + age * 0.0027 - age * age * 0.000009,
+        -0.56 - hip * 0.175 + age * 0.00041,
       );
-      shell.rotation.set(shot * 0.04, shot * 0.025, shot * 0.078);
+      s.rotation.set(age * 0.04, age * 0.025, age * 0.078);
+    }
+    for (let i = 0; i < puffs.length; i++) {
+      const s = puffs[i],
+        age = (shot - i * 22) / 400;
+      s.visible = age > 0 && age < 1;
+      if (s.visible) {
+        s.position.set(
+          0.055 * hip - age * 0.19 + 0.04 * Math.sin(age * 2 + i),
+          -0.207 - hip * 0.049 + age * 0.34,
+          -1.35 + age * 0.11,
+        );
+        s.scale.setScalar(0.052 + 0.31 * age);
+        s.material.opacity = 0.15 * (1 - age);
+      }
     }
     render.render(scene, camera);
   };

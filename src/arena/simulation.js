@@ -9,6 +9,7 @@ import {
   clear,
   distance,
   move,
+  onRelay,
   terrainHit,
   trace,
 } from "./map.js";
@@ -296,6 +297,8 @@ export class Arena {
         if (think(p, this.players, now, dt, storm)) this.fire(p, now);
         continue;
       }
+      if (onRelay(p) && p.charge > now)
+        p.charge = Math.max(now, p.charge - dt * 1500);
       const i = p.input;
       if (now - p.lastInput > 600) continue;
       p.yaw = i.yaw;
@@ -304,7 +307,7 @@ export class Arena {
       if (i.pulse && p.charge <= now && this.permit(p, "pulse", now)) {
         p.charge = now + 14000;
         p.heat = now + 4700;
-        p.shield = now + 1250;
+        p.shield = Math.max(p.shield, now + 1250);
         this.events.push({ by: p.id, kind: "pulse" });
       }
       if (

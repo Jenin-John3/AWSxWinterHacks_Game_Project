@@ -1,4 +1,6 @@
 import "./hud.css";
+import { GUNS } from "./arena/map.js";
+import "./portrait.css";
 import {
   createIcons,
   Volume2,
@@ -24,6 +26,9 @@ import {
   LogOut,
   RefreshCw,
   SwitchCamera,
+  Globe,
+  SlidersHorizontal,
+  Check,
 } from "lucide";
 import QRCode from "qrcode";
 import { Field, context, snowfall, preloadRange } from "./field.js";
@@ -67,6 +72,9 @@ const icons = {
   LogOut,
   RefreshCw,
   SwitchCamera,
+  Globe,
+  SlidersHorizontal,
+  Check,
 };
 const refresh = () => createIcons({ icons });
 const icon = (k) => '<i data-lucide="' + k + '"></i>';
@@ -111,6 +119,13 @@ function toast(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("toast").hidden = true), 3400);
 }
+let arena,
+  launch = 0,
+  gun = 0;
+try {
+  gun = Number(localStorage.getItem("whiteout-gun")) || 0;
+} catch {}
+if (!GUNS[gun]) gun = 0;
 let screen = "home",
   link,
   r,
@@ -136,6 +151,7 @@ let lastTime = 0,
 const validCode = (x) => /^[A-HJ-NP-Z2-9]{6}$/.test(x);
 function show(name) {
   screen = name;
+  $("arena").hidden = name !== "arena";
   menu.hidden = name !== "home";
   panel.hidden = true;
   overlay.hidden = true;
@@ -162,6 +178,11 @@ async function wake() {
   } catch {}
 }
 function home() {
+  launch++;
+  arena?.stop();
+  arena = null;
+  if ($("weapon").parentNode !== world)
+    world.insertBefore($("weapon"), world.querySelector(".vignette"));
   firing = false;
   tapPending = false;
   field.reset();
@@ -182,6 +203,81 @@ function home() {
   history.replaceState(null, "", location.pathname);
   show("home");
 }
+function loadout() {
+  const rows = GUNS.map(
+    (g, i) =>
+      '<button class="loadout ' +
+      (i === gun ? "chosen" : "") +
+      '" aria-pressed="' +
+      (i === gun) +
+      '" data-act="select' +
+      i +
+      '">' +
+      '<span class="gunNum">0' +
+      (i + 1) +
+      "</span><span><strong>" +
+      g.name +
+      "</strong> · " +
+      g.type +
+      "<small>" +
+      g.damage +
+      " DMG &nbsp; / &nbsp; " +
+      g.mag +
+      " RDS &nbsp; / &nbsp; " +
+      g.zoom +
+      "×</small></span>" +
+      icon(i === gun ? "check" : "chevron-right") +
+      "</button>",
+  ).join("");
+  dialog(
+    "Loadout",
+    "<p>Choose your weapon for the global arena. Camera duels use the same Kestrel for both players.</p>" +
+      rows +
+      action("arena", "Global arena", "globe"),
+    "SPITI RELAY / ARMOURY",
+  );
+}
+async function playArena() {
+  show("deploy");
+  const key = ++launch;
+  sheet(
+    panel,
+    "GLOBAL ARENA / NO CAMERA",
+    "Spiti Relay",
+    "<p>Preparing the mountain outpost…</p><div class='progress'></div>",
+  );
+  wake();
+  try {
+    const [mod, weapon] = await Promise.all([
+      import("./arena/client.js"),
+      loadWeapon(),
+    ]);
+    if (key !== launch) return;
+    const scene = await mod.prepareScene($("land"));
+    if (key !== launch) return;
+    $("arena").insertBefore($("weapon"), $("air"));
+    show("arena");
+    $("weapon").hidden = !weapon;
+    arena = mod.play({
+      scene,
+      weapon,
+      gun,
+      toast,
+      paused: () => !overlay.hidden || rotated(),
+    });
+  } catch (e) {
+    if (key !== launch) return;
+    console.warn("Outpost unavailable", e);
+    home();
+    dialog(
+      "Map unavailable",
+      "<p>Check your connection and enable WebGL 2 in your browser. You can also try the firing range.</p>" +
+        action("arena", "Retry", "refresh-cw") +
+        action("goRange", "Firing range", "target", false),
+    );
+  }
+}
+const rotated = () => getComputedStyle($("rotate")).display !== "none";
 function joinForm(code = "") {
   show("join");
   sheet(
@@ -491,7 +587,7 @@ function results() {
 function help() {
   dialog(
     "Field manual",
-    "<p><strong>01 &nbsp; Pair up.</strong> Create a duel and share the code. Use two phones in the same clear space. Play only with a consenting friend. Stand still and face each other.</p><p><strong>02 &nbsp; Aim at the torso.</strong> Turn your phone to aim. Hold fire when the reticle turns orange. Tap Aim to zoom. Six hits eliminate a rival. First to three eliminations or the lead at 90 seconds wins.</p><p><strong>03 &nbsp; Time your pulse.</strong> Each whiteout dims visibility. Pulse clears the storm, highlights the torso for 4.7 seconds and blocks incoming hits for 1.25 seconds. Recharges in 14 seconds.</p><p>Desktop &nbsp; Space / fire · E / aim · R / reload · Q / pulse · Esc / menu</p>" +
+    "<p><strong>Global arena.</strong> Move with your left thumb and swipe to look. Hold fire and drag to aim. Reach 12 eliminations or lead at the bell. Bots fill empty slots. Pulse reveals rivals on radar. Stay close to the orange relay to recharge faster.</p><p><strong>01 &nbsp; Pair up.</strong> Create a duel and share the code. Use two phones in the same clear space. Play only with a consenting friend. Stand still and face each other.</p><p><strong>02 &nbsp; Aim at the torso.</strong> Turn your phone to aim. Hold fire when the reticle turns orange. Tap Aim to zoom. Six hits eliminate a rival. First to three eliminations or the lead at 90 seconds wins.</p><p><strong>03 &nbsp; Time your pulse.</strong> Each whiteout dims visibility. Pulse clears the storm, highlights the torso for 4.7 seconds and blocks incoming hits for 1.25 seconds. Recharges in 14 seconds.</p><p>Desktop &nbsp; WASD / move · Arrows / look · Space / fire · E / aim · R / reload · Q / pulse · Esc / menu</p>" +
       action("dismiss", "Understood", "shield-check"),
   );
 }
@@ -505,7 +601,8 @@ function credits() {
 function gameMenu() {
   dialog(
     "In match",
-    "<p>The match clock keeps running.</p>" +
+    (arena ? arena.status() : "") +
+      "<p>The match clock keeps running.</p>" +
       action("dismiss", "Return", "arrow-right") +
       action(
         "sound",
@@ -523,14 +620,19 @@ function toggleSound() {
   btn.setAttribute("aria-label", muted ? "Enable audio" : "Mute audio");
   btn.innerHTML = icon(muted ? "volume-x" : "volume-2");
   refresh();
-  if (screen === "playing") gameMenu();
+  if (screen === "playing" || arena) gameMenu();
 }
 async function fullscreen() {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
-    else if (document.documentElement.requestFullscreen)
+    else if (document.documentElement.requestFullscreen) {
       await document.documentElement.requestFullscreen();
-    else toast("Use Add to Home Screen for a full-screen view.");
+      if (matchMedia("(pointer:coarse)").matches) {
+        try {
+          await window.screen.orientation?.lock?.("portrait");
+        } catch {}
+      }
+    } else toast("Use Add to Home Screen for a full-screen view.");
   } catch {
     toast("Full screen is unavailable in this browser.");
   }
@@ -544,6 +646,20 @@ async function copy() {
   }
 }
 const acts = {
+  arena: playArena,
+  loadout,
+  ...Object.fromEntries(
+    GUNS.map((_, i) => [
+      "select" + i,
+      () => {
+        gun = i;
+        try {
+          localStorage.setItem("whiteout-gun", String(gun));
+        } catch {}
+        loadout();
+      },
+    ]),
+  ),
   host: () => connect({ action: "create", mode: "duel" }),
   join: () => joinForm(),
   solo: () => connect({ action: "create", mode: "solo" }),
@@ -586,7 +702,8 @@ function canPlay() {
     !overlay.hidden ||
     !connected ||
     !online ||
-    document.hidden
+    document.hidden ||
+    rotated()
   )
     return false;
   const now = link.now();
@@ -629,8 +746,8 @@ for (const id of ["fire", "ads", "reload", "pulse"]) {
 function point(e) {
   if (r?.mode !== "range" || e.target.closest("button")) return;
   field.pointer = {
-    x: e.clientX / app.clientWidth,
-    y: e.clientY / app.clientHeight,
+    x: (e.clientX - app.getBoundingClientRect().left) / app.clientWidth,
+    y: (e.clientY - app.getBoundingClientRect().top) / app.clientHeight,
   };
 }
 hud.addEventListener("pointermove", point);
@@ -646,7 +763,7 @@ for (const type of ["pointerup", "pointercancel"])
     if (!e.target.closest("button")) firing = false;
   });
 document.addEventListener("contextmenu", (e) => {
-  if (screen === "playing") e.preventDefault();
+  if (screen === "playing" || arena) e.preventDefault();
 });
 window.addEventListener("blur", () => (firing = false));
 document.addEventListener("visibilitychange", () => {
@@ -658,6 +775,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.addEventListener("pagehide", () => {
+  if (arena) home();
   cam?.shutdown();
   link?.close();
 });
@@ -665,7 +783,7 @@ window.addEventListener("keydown", (e) => {
   if (e.repeat || e.target.tagName === "INPUT") return;
   if (e.code === "Escape") {
     if (!overlay.hidden) overlay.hidden = true;
-    else if (screen === "playing") gameMenu();
+    else if (screen === "playing" || arena) gameMenu();
     else if (screen !== "home") home();
     return;
   }
@@ -782,7 +900,7 @@ function frame(t) {
   const w = app.clientWidth,
     h = app.clientHeight,
     dt = Math.min(70, t - lastTime);
-  if (!w || !h || document.hidden) return;
+  if (!w || !h || document.hidden || screen === "arena") return;
   if (screen === "playing") {
     const now = link.now(),
       p = r.players[seat];

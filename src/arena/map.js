@@ -1,5 +1,7 @@
 // Coordinates in metres. The client renders exactly the volumes the referee tests.
 export const LIMIT = 24;
+export const RELAY = { x: 0, z: 1.3, radius: 4.5 };
+export const onRelay = (p) => distance(p, RELAY) <= RELAY.radius;
 export const COVER = [
   // containers, sheds, short drifts and crates. [x,z,width,depth,height,kind]
   [-14, -14, 6, 7, 4.3, "cabin"],

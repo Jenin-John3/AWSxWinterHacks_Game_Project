@@ -47,7 +47,8 @@ assert.equal(convert.status, 0, "Install FFmpeg to provide a camera fixture");
 const svc = createGameServer();
 svc.listen(0, "127.0.0.1");
 await once(svc, "listening");
-const url = "http://127.0.0.1:" + svc.address().port + "/";
+const url =
+  process.env.WHITEOUT_URL || "http://127.0.0.1:" + svc.address().port + "/";
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || "chrome",
   args: [
@@ -72,7 +73,10 @@ async function player(width, height) {
   });
   p.on("pageerror", (e) => failures.push(e.message));
   p.on("request", (req) => {
-    if (!req.url().startsWith(url) && !req.url().startsWith("blob:"))
+    if (
+      new URL(req.url()).origin !== new URL(url).origin &&
+      !req.url().startsWith("blob:")
+    )
       failures.push("Unexpected HTTP request: " + req.url());
   });
   p.on("websocket", (ws) =>
@@ -90,8 +94,8 @@ async function player(width, height) {
   return p;
 }
 try {
-  const a = await player(844, 390),
-    b = await player(390, 844);
+  const a = await player(393, 844),
+    b = await player(360, 740);
   await a.goto(url);
   await action(a, "host");
   const code = await a.innerText(".code");

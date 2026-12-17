@@ -9,9 +9,9 @@
     <meta name="theme-color" content="#0a141b" />
     <meta
       name="description"
-      content="Whiteout by Team Heisenet. A winter camera duel for two phones in one place."
+      content="Play Whiteout, a free portrait shooter by Team Heisenet. Join the global Spiti Relay arena without a camera or start a private camera duel with a friend."
     />
-    <title>WHITEOUT — Heisenet</title>
+    <title>Whiteout – Mobile Winter FPS &amp; Camera Duel | Heisenet</title>
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="preload" href="/whiteout.webp" as="image" />
     <link rel="stylesheet" href="/src/style.css" />
@@ -51,18 +51,28 @@
         </div>
       </header>
       <main id="menu">
-        <div class="eyebrow"><b></b> AR&ensp; / &ensp;WINTER COMBAT</div>
+        <div class="eyebrow"><b></b> SPITI VALLEY&ensp; / &ensp;WINTER FPS</div>
         <h1>WHITEOUT</h1>
-        <p class="tagline">Two phones. One arena. Beat the storm.</p>
+        <p class="tagline">Fight through the storm. Own the relay.</p>
         <div class="choices">
-          <button class="action primary" data-act="host">
-            <i data-lucide="crosshair"></i> Create duel
-            <i data-lucide="chevrons-right"></i>
-          </button>
-          <button class="action" data-act="join">
-            <i data-lucide="scan-line"></i> Join with code
-            <i data-lucide="chevron-right"></i>
-          </button>
+          <div class="playRow">
+            <button class="action primary" data-act="arena">
+              <i data-lucide="globe"></i>
+              <span>Global arena<small>Quick play · No camera</small></span>
+              <i data-lucide="chevrons-right"></i>
+            </button>
+            <button data-act="loadout" aria-label="Choose arena weapon">
+              <i data-lucide="sliders-horizontal"></i>Loadout
+            </button>
+          </div>
+          <div class="playRow private">
+            <button class="action" data-act="host">
+              <i data-lucide="camera"></i> Create duel
+            </button>
+            <button class="action" data-act="join">
+              <i data-lucide="scan-line"></i> Join code
+            </button>
+          </div>
           <div class="extras">
             <button data-act="range">
               <i data-lucide="target"></i> Firing range
@@ -80,6 +90,48 @@
           <i data-lucide="book-open"></i> Field manual
         </button>
       </footer>
+      <section id="arena" aria-label="Spiti Relay" hidden>
+        <canvas id="land"></canvas>
+        <canvas id="air"></canvas>
+        <div id="arenaHud">
+          <div id="mapWheel"><canvas id="radar"></canvas></div>
+          <button
+            class="icon"
+            id="aExit"
+            data-act="exit"
+            aria-label="Arena menu"
+          >
+            <i data-lucide="menu"></i>
+          </button>
+          <button id="aScore" aria-label="Scoreboard">
+            <strong></strong><span></span>
+          </button>
+          <div id="connection"></div>
+          <div id="weather"></div>
+          <div id="aVital">
+            <span id="aHealth"></span><span id="aAmmo"></span>
+          </div>
+          <div id="stick">
+            <div></div>
+            <span>Move</span>
+          </div>
+          <button class="pad" id="aPulse" aria-label="Thermal pulse">
+            <i data-lucide="waves"></i><span>Pulse</span>
+          </button>
+          <button class="pad" id="aAim" aria-label="Toggle sight">
+            <i data-lucide="scan"></i><span>Aim</span>
+          </button>
+          <button class="pad" id="aReload" aria-label="Reload magazine">
+            <i data-lucide="rotate-cw"></i><span>Reload</span>
+          </button>
+          <button id="aFire" aria-label="Hold to fire">
+            <i data-lucide="crosshair"></i>
+          </button>
+          <div id="aIntro"></div>
+          <div id="aFeed"></div>
+          <div id="aBoard" hidden></div>
+        </div>
+      </section>
       <section id="panel" hidden></section>
       <div id="hud" hidden>
         <button class="icon" id="exit" data-act="exit" aria-label="Match menu">
@@ -105,6 +157,11 @@
       </div>
       <div id="overlay" hidden></div>
       <div id="toast" role="status" hidden></div>
+    </div>
+    <div id="rotate">
+      <img src="/mark.svg" alt="" />
+      <h2>Turn your phone</h2>
+      <p>Whiteout plays in portrait.</p>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

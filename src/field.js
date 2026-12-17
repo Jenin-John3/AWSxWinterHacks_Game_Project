@@ -43,7 +43,7 @@ export function snowfall(c, w, h, t, v = 0, menu = false) {
   }
   c.restore();
 }
-function label(c, msg, x, y, size = 13, color = "#fff", bg = true) {
+export function label(c, msg, x, y, size = 13, color = "#fff", bg = true) {
   c.save();
   c.font = "bold " + size + "px ui-monospace, monospace";
   c.textAlign = "center";
@@ -59,7 +59,7 @@ function label(c, msg, x, y, size = 13, color = "#fff", bg = true) {
   c.fillText(msg, x, y + 0.5);
   c.restore();
 }
-function sight(c, x, y, lock, kick, ads, confirm, outcome) {
+export function sight(c, x, y, lock, kick, ads, confirm, outcome) {
   c.save();
   c.translate(x, y);
   const col = lock ? "#ff6f2c" : "#fff";

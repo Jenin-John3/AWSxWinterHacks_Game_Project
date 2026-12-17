@@ -72,7 +72,7 @@ export function setMuted(value) {
   updateVolume();
 }
 
-export function sound(name) {
+export function sound(name, rate = 1, gain = 1, pan = 0) {
   if (!main || muted || document.hidden || context.state !== "running") return;
   if (name === "shot") {
     take = (take % 3) + 1;
@@ -84,8 +84,14 @@ export function sound(name) {
   const source = context.createBufferSource();
   source.buffer = buffer;
   const level = context.createGain();
-  level.gain.value = clips[name][1];
-  source.connect(level).connect(main);
+  level.gain.value = clips[name][1] * gain;
+  source.playbackRate.value = rate;
+  source.connect(level);
+  if (pan && context.createStereoPanner) {
+    const stereo = context.createStereoPanner();
+    stereo.pan.value = pan;
+    level.connect(stereo).connect(main);
+  } else level.connect(main);
   source.start();
 }
 

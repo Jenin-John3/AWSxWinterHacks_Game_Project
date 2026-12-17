@@ -38,8 +38,8 @@ body {
   inset: 0;
   isolation: isolate;
   overflow: hidden;
-  --side: max(6.1vw, env(safe-area-inset-left), 25px);
-  --right: max(4.3vw, env(safe-area-inset-right), 22px);
+  --side: max(min(6.1vw, 33px), env(safe-area-inset-left), 25px);
+  --right: max(min(4.3vw, 26px), env(safe-area-inset-right), 22px);
   --top: max(4.8dvh, env(safe-area-inset-top), 16px);
   --bottom: max(4.4dvh, env(safe-area-inset-bottom), 16px);
 }
@@ -425,7 +425,7 @@ h2 {
   max-width: 90%;
   box-shadow: 0 5px 24px #0006;
 }
-@media (max-aspect-ratio: 11/10) {
+@media screen {
   #art {
     background:
       linear-gradient(
@@ -483,102 +483,6 @@ h2 {
   #app {
     --top: max(22px, env(safe-area-inset-top));
     --bottom: max(10px, env(safe-area-inset-bottom));
-  }
-}
-@media (max-height: 600px) and (orientation: landscape) {
-  #app {
-    --top: max(9px, env(safe-area-inset-top));
-    --bottom: max(4px, env(safe-area-inset-bottom));
-  }
-  #menu {
-    transform: translateY(-48%);
-  }
-  .eyebrow {
-    font-size: 10px;
-  }
-  .eyebrow b {
-    height: 10px;
-  }
-  h1 {
-    font-size: min(10vw, 17dvh);
-    margin: 1px 0 5px;
-  }
-  .brand,
-  .tagline {
-    font-size: 13px;
-  }
-  .brand img {
-    width: 29px;
-  }
-  .choices {
-    width: clamp(248px, 35vw, 320px);
-    margin-top: 4dvh;
-    gap: 7px;
-  }
-  .action {
-    height: 12.2dvh;
-    min-height: 38px;
-    font-size: 18px;
-    padding: 0 15px;
-    gap: 11px;
-  }
-  .icon {
-    width: 36px;
-    height: 36px;
-  }
-  .extras {
-    margin: 0;
-  }
-  .extras button,
-  #footer button,
-  #footer button:first-child {
-    font-size: 11px;
-    min-height: 33px;
-  }
-  #footer button:first-child {
-    font-size: 9px;
-  }
-  .sheet {
-    padding: 13px 20px;
-  }
-  .sheet h2 {
-    font-size: 34px;
-    margin: 0 0 6px;
-  }
-  .sheet p {
-    font-size: 13px;
-    margin: 5px 0 10px;
-  }
-  .sheethead {
-    margin: 0;
-  }
-  .sheet .action {
-    height: 42px;
-    margin-top: 7px;
-  }
-  .invite {
-    padding: 8px;
-    margin: 8px 0;
-  }
-  .invite img {
-    width: 78px;
-    height: 78px;
-  }
-  .note {
-    margin: 7px 0;
-    font-size: 12px;
-  }
-}
-@media (max-height: 355px) and (orientation: landscape) {
-  .eyebrow,
-  #footer {
-    display: none;
-  }
-  .choices {
-    margin-top: 10px;
-  }
-  #menu {
-    transform: translateY(-42%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
