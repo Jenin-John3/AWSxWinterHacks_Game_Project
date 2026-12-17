@@ -118,7 +118,7 @@ export class Field {
     cam.sample(t);
     this.video.style.setProperty('--zoom',zoom);
     this.video.style.filter=thermal?'grayscale(1) contrast(1.4) brightness(.65)':'none';
-    this.targets=t-cam.at<380?project(cam.poses,this.video.videoWidth,this.video.videoHeight,w,h,zoom,cam.mirror):[];
+    this.targets=cam.fresh(t)?project(cam.poses,this.video.videoWidth,this.video.videoHeight,w,h,zoom,cam.mirror):[];
     this.lock=onTarget(this.targets,x,y);
     if(this.targets.length===1)mark(f,this.targets[0],thermal);
     else note=this.targets.length>1?'MULTIPLE PEOPLE • HOLD FIRE':'AIM AT TORSO';

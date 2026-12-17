@@ -194,7 +194,7 @@ function fire(t){
  const p=r.players[seat],now=link.now();
  if(now<p.reloadAt||!loaded(p,now)||now<p.next-18)return;
  if(cam&&(field.targets.length>1||cam.failure))return;
- if(!link.send({action:'fire',hit:field.lock&&(!cam||t-cam.at<380)}))return;
+ if(!link.send({action:'fire',hit:field.lock&&(!cam||cam.fresh(t))}))return;
  field.sent=t;field.recoil=Math.min(1.6,field.recoil+1);
  repeatAt=t+142;sound('shot');
 }
@@ -235,10 +235,10 @@ window.addEventListener('keyup',e=>{if(e.code==='Space')firing=false});
 function preview(w,h,t){
  const c=context(fx,w,h);
  cam.sample(t);
- const poses=t-cam.at<380?project(cam.poses,video.videoWidth,video.videoHeight,w,h,1,cam.mirror):[];
+ const poses=cam.fresh(t)?project(cam.poses,video.videoWidth,video.videoHeight,w,h,1,cam.mirror):[];
  const lock=onTarget(poses,w/2,h/2);
  const info=$('previewStatus');
- info.textContent=cam.failure||(poses.length>1?'Multiple people':lock?'Target locked':poses.length?'Center the torso':'Looking for player');
+ info.textContent=cam.failure||(!Number.isFinite(cam.at)?'Starting tracker…':poses.length>1?'Multiple people':lock?'Target locked':poses.length?'Center the torso':'Looking for player');
  info.style.color=lock?'#8df9ce':'#ff8745';
  c.save();c.strokeStyle=lock?'#8df9ce':'white';c.lineWidth=2;c.shadowBlur=5;c.shadowColor='black';
  c.beginPath();c.arc(w/2,h/2,16,0,Math.PI*2);c.stroke();

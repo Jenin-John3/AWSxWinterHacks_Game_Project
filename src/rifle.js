@@ -122,7 +122,7 @@ function support(m){
  });
 }
 export function createWeapon(canvas){
- const render=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
+ const render=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
  render.setClearColor(0,0);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.025,6);
  const m=material(),group=new T.Group(),hand=support(m);

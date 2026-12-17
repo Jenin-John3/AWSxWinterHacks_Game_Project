@@ -14,7 +14,9 @@
     "dev": "vite --host 127.0.0.1",
     "setup": "node scripts/setup.js",
     "prebuild": "node scripts/setup.js",
-    "predev": "node scripts/setup.js"
+    "predev": "node scripts/setup.js",
+    "phone": "node scripts/phone.js",
+    "test:duel": "node scripts/duel-test.js"
   },
   "dependencies": {
     "@cedar-policy/cedar-wasm": "4.16.0",
