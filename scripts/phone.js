@@ -29,6 +29,10 @@ const tunnel = spawn(
   "ssh",
   [
     "-T",
+    "-o",
+    "ConnectTimeout=12",
+    "-o",
+    "ConnectionAttempts=2",
     "-p",
     "443",
     "-o",
@@ -49,7 +53,7 @@ const tunnel = spawn(
     "BatchMode=yes",
     "-R",
     "0:127.0.0.1:" + port,
-    "whiteout@a.pinggy.io",
+    "whiteout@free.pinggy.io",
   ],
   { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] },
 );
@@ -57,7 +61,7 @@ let announced = false;
 function onLine(line) {
   const url = line.match(/https:\/\/[a-z0-9-]+\.free\.pinggy\.net/i)?.[0];
   if (!url) {
-    if (!line.includes("pinggy-free.link")) console.log(line);
+    console.log(line);
     return;
   }
   if (announced) return;

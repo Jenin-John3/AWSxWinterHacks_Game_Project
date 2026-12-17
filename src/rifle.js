@@ -373,7 +373,7 @@ export function createWeapon(canvas) {
   });
   scene.add(shell);
   let width, height;
-  return function draw({ w, h, t, ads, kick, shot, reload, down }) {
+  return function draw({ w, h, t, ads, aimPoint, kick, shot, reload, down }) {
     if (w !== width || h !== height) {
       width = w;
       height = h;
@@ -382,6 +382,19 @@ export function createWeapon(canvas) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     }
+    // Move the projection with the training reticle. Camera duels always use
+    // the center of the viewport, including after a visit to the range.
+    if (aimPoint) {
+      const factor = 0.48 + ads * 0.52;
+      camera.setViewOffset(
+        w,
+        h,
+        (0.5 - aimPoint.x) * w * factor,
+        (0.5 - aimPoint.y) * h * factor,
+        w,
+        h,
+      );
+    } else if (camera.view?.enabled) camera.clearViewOffset();
     const hip = 1 - ads,
       dip = Math.sin(Math.PI * reload);
     const side = Math.min(1, (w / h) * 0.94),

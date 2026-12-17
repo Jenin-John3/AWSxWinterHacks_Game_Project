@@ -31,7 +31,7 @@ Visit http://127.0.0.1:4173 on the host. The production build fetches the pinned
 
 ### Free two-phone test link
 
-After the build, run `npm run phone` with OpenSSH Client installed. It starts a loopback-only game server on a random port, then requests a temporary public HTTPS link from Pinggy. The terminal shows a QR code. Use **Enter site** in the browser. Keep the terminal open and the PC awake. The test link lasts about one hour. Stop it with Ctrl+C. Run the command again for a new link. This opens a public tunnel, so anyone with the URL can access the compiled game. The address may contain the host's IP. Do not use that temporary link in the final submission.
+On Windows, double-click **Play Whiteout.cmd** to build and start sharing. On other systems, after the build run `npm run phone` with OpenSSH Client installed. It starts a loopback-only game server on a random port, then requests a temporary public HTTPS link from Pinggy. The terminal shows a QR code. Use **Enter site** in the browser. Keep the terminal open and the PC awake. The test link lasts about one hour. Stop it with Ctrl+C. Run the command again for a new link. This opens a public tunnel, so anyone with the URL can access the compiled game. The address may contain the host's IP. Do not use that temporary link in the final submission.
 
 ### Reproduce the camera test
 
@@ -46,7 +46,7 @@ MediaPipe runs on the player's device. Frames and landmarks stay there. The refe
 ## Development log
 
 - 17 December 2026, 07:59:09 IST — GitHub recorded creation of an empty repository. It had no branches or commits when cloned.
-- 17 December 2026, after the 08:00 IST opening — Team Heisenet began this new project. The first commit records the snowball prototype. The team subsequently chose a winter rifle duel and renamed it Whiteout. See the Git history for implementation milestones.
+- 17 December 2026, after the 08:00 IST opening — Team Heisenet began this new project. The first commit records the original snowball concept. The team subsequently chose a winter rifle duel and renamed it Whiteout. See the Git history for implementation milestones.
 
 [Winter Hacks brief](https://www.wemakedevs.org/aws/winter) · [Rules](https://www.wemakedevs.org/aws/winter/rules)
 

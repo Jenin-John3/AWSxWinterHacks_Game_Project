@@ -289,6 +289,7 @@ export class Field {
       h,
       t,
       ads: this.ads,
+      aimPoint: this.pointer,
       kick,
       shot: t - this.sent,
       reload,
