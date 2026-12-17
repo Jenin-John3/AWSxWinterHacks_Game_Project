@@ -1,24 +1,51 @@
-# WHITEOUT
+# Whiteout
 
-**Team Heisenet · Monish R & Jenin John S**  
-Winter Hacks 2026 · Bharat Builds Tour
+**Team Heisenet · Monish R and Jenin John S**
 
-Two friends, two phones and a winter skirmish anywhere in India. Whiteout is a first-person camera game for players in the same space. You line up virtual rifle shots by moving your phone. A storm rolls in every 18 seconds. Spend your thermal pulse to see through the snow or save it for the short window when it also stops incoming hits.
+Winter Hacks 2026 · Bharat Builds Tour · AWS open-source track
 
-![Whiteout winter artwork](public/whiteout.webp)
+[**Play Whiteout**](https://whiteout-heisenet.campusdrop-fft26.workers.dev/) · [Field manual and map](https://whiteout-heisenet.campusdrop-fft26.workers.dev/how-to-play/) · [Project write-up](docs/submission.md) · [Hosting](docs/hosting.md)
 
-## Play
+[![Whiteout by Team Heisenet, a winter first-person game for phones](public/share.jpg)](https://whiteout-heisenet.campusdrop-fft26.workers.dev/)
 
-1. One player selects **Create duel**. The second scans the QR code or enters the six-character room code on their phone.
-2. Both players allow their cameras, frame each other from shoulder to waist and tap **Ready**. Use a private open space, stay in place, and play only with a willing partner. No props needed.
-3. Center the reticle on the torso, hold **Fire**, and tap **Aim** to zoom. There are 24 rounds per magazine. **Pulse** highlights a tracked torso for 4.7 seconds, guards for 1.25 seconds and recharges in 14 seconds.
-4. First to three eliminations wins, or the lead after 90 seconds. Six hits eliminate a player. A tie is a draw. Open the AWS Cedar decisions on the results screen to inspect recent calls.
+What if a blizzard hit both phones in the middle of a duel? In Whiteout you have one thermal pulse. Use it to see through the snow, or save it to block an incoming burst. You get 4.7 seconds of clear vision and just 1.25 seconds of protection.
 
-**Firing range** works without a camera. Tap moving targets or use the mouse. **Solo camera** uses one phone with a willing practice partner. Keyboard shortcuts are Space to fire, E for sights, R to reload, Q for pulse and Escape for the menu.
+## Try it in portrait
 
-## Run locally
+| Who's playing | Start here | How to play |
+| --- | --- | --- |
+| Just you, online | **Global arena** | Join Spiti Relay without a room code, camera, or sign-up. Move with the stick, drag to look, hold the trigger to fire. Tap the clock to see who's live. |
+| Two friends together | **Create duel** and **Join code** | Use the invite QR or the six-character code. On both phones, enable the camera, frame your partner’s shoulders and waist, then tap **Ready**. Aim by turning the phone. |
+| Just you, offline | **Loadout** → **Practise offline with bots** | Open the game online once and let it cache. Reopen on the same device and browser. The map, weapons and opponents run locally. |
+| Trying the controls | **Firing range** or **Solo camera** | Tap moving targets without a camera, or practise tracking a consenting partner on one phone. These two modes use the online referee. |
 
-Use Node.js 22.18+ and npm. From a fresh checkout:
+**Camera duels** last 90 seconds or until someone scores three eliminations. Both players get the same 24-round rifle. Six unblocked torso hits score an elimination. Stay still in a clear private space, play only with a willing partner and keep bystanders out of frame. Use only your phones. Open the link directly in Safari or Chrome if an in-app browser cannot use the camera.
+
+**Global arena** supports up to eight players in a match. Bots keep the map playable and give up seats to people. Select the Kestrel 24, Lynx 36 or Summit 8 in **Loadout**. A storm rolls in after ten seconds and repeats every eighteen. Hold the orange ring at the relay for 2.5× faster pulse recharge. Watch for footprints before the next storm covers them. Reach 12 eliminations first or lead at 2 minutes 30 seconds.
+
+Switch firing hand, aim sensitivity, motion effects, audio, haptics or battery saver from settings. On a computer, use WASD to move, drag or use the arrows to look, Space to fire, E to aim, R to reload and Q for pulse. Escape opens the menu.
+
+## See AWS Cedar referee a shot
+
+The [Winter Hacks brief](https://www.wemakedevs.org/aws/winter) lists [Cedar](https://github.com/cedar-policy/cedar) as an AWS open-source project. Whiteout runs the actual Cedar 4.16.0 WebAssembly engine on the match server. The published site uses Cloudflare Workers and Durable Objects for hosting. No AWS account or AWS cloud spend is needed to play.
+
+1. Start a camera duel. Have one player use **Pulse** as the other fires on target.
+2. Finish the round. Expand **AWS Cedar** on the results screen.
+3. Find the blocked shot. **Fire → Allow** consumes ammunition. **Tag → Deny** leaves health unchanged. The explicit protection rule takes precedence over the scoring permit.
+
+[Policies](server/referee.cedar) · [Server-side decision and audit code](server/referee.js) · [Public arena adapter](server/arena.js) · [Live engine version](https://whiteout-heisenet.campusdrop-fft26.workers.dev/health)
+
+The server derives the seat, time, weapon state and protection window. The arena calculates motion, cover and intersections on the server. Each human player’s online weapon actions pass through Cedar. Bots and offline practice use local game rules.
+
+### Camera and trust
+
+Google MediaPipe locates shoulders and hips on the device. During a pulse, supported devices colour the foreground silhouette. Battery saver uses lighter torso brackets. This is a game effect. No actual temperature is measured. Multiple valid torsos or stale tracking prevent a positive hit reading.
+
+Whiteout sends an on-target boolean with a camera shot. It does not send camera frames, body landmarks or a mask. It requests no microphone or GPS access. The match server cannot independently verify a phone’s pose estimate, so camera play relies on fair play between friends. Keep the room code private. The game stores preferences and cached assets on your device. Hosting providers can receive ordinary connection information. [Privacy details](https://whiteout-heisenet.campusdrop-fft26.workers.dev/how-to-play/#privacy)
+
+## Build and test
+
+Use Node.js 22.18+ and npm. The build downloads the pinned Pose Landmarker Lite model and checks its SHA-256. The standalone Node server serves compiled assets, the health endpoint and WebSocket rooms.
 
 ```sh
 npm ci
@@ -27,29 +54,20 @@ npm run build
 npm start
 ```
 
-Visit http://127.0.0.1:4173 on the host. The production build fetches the pinned Pose Landmarker Lite file and verifies its SHA-256. The game server serves only compiled files plus /health and the /match socket. Phone cameras require a secure origin. For two phones, forward the loopback port through a trusted HTTPS reverse proxy with WebSocket support that preserves Host. Share that URL with both phones. Do not expose your working directory or development server.
+Open [the local game](http://127.0.0.1:4173/). Use the public HTTPS link for phone cameras. [Hosting notes](docs/hosting.md) cover the optional development tunnel, the free-tier limits and the standalone server.
 
-### Free two-phone test link
+Install Chrome and FFmpeg to reproduce the browser checks after a build.
 
-On Windows, double-click **Play Whiteout.cmd** to build and start sharing. On other systems, after the build run `npm run phone` with OpenSSH Client installed. It starts a loopback-only game server on a random port, then requests a temporary public HTTPS link from Pinggy. The terminal shows a QR code. Use **Enter site** in the browser. Keep the terminal open and the PC awake. The test link lasts about one hour. Stop it with Ctrl+C. Run the command again for a new link. This opens a public tunnel, so anyone with the URL can access the compiled game. The address may contain the host's IP. Do not use that temporary link in the final submission.
+```sh
+npm run test:duel
+npm run test:arena
+npm run test:offline
+```
 
-### Reproduce the camera test
+These tests use isolated Chromium contexts. The camera test turns a [MediaPipe sample photograph](https://storage.googleapis.com/mediapipe-assets/pose.jpg) into a local virtual camera, runs the real detector, checks the shield, victory, rematch and camera shutdown, and inspects outgoing messages. The arena test checks two connected players, touch, firing, portrait lock and no camera access. The offline test disconnects the browser and plays with bots. Set `WHITEOUT_URL` to a deployment you control to exercise that release. Browser checks do not establish behaviour on physical phones.
 
-Install Chrome and FFmpeg. After building, run `npm run test:duel`. Playwright gives two isolated Chrome sessions a local virtual camera made from Google's [MediaPipe test photograph](https://storage.googleapis.com/mediapipe-assets/pose.jpg). The test exercises joining by invitation, target lock, defense, scoring, the Cedar decision list, rematch and camera shutdown. The test fixture stays in the ignored `.local` folder. It is not part of the published game. Physical phone checks are still useful for Safari, autofocus and touch ergonomics.
+## Build history and credits
 
-## AWS integration
+GitHub recorded the empty repository at 07:59:09 IST on 17 December 2026. It had no branches or commits when cloned. The event opened at 08:00 IST. The [first commit](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project/commit/67ec0c9) records the original idea at 08:12:52 IST. [Cedar policy work](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project/commit/7cc5810) followed, then [Whiteout’s camera duel](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project/commit/add871d), [pose tracking](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project/commit/aa152af) and [Spiti Relay](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project/commit/9f4cf94). The history documents development milestones. It cannot establish the exact minute work began.
 
-Every mode uses the [AWS open-source Cedar engine](https://github.com/cedar-policy/cedar) listed in the [event brief](https://www.wemakedevs.org/aws/winter). The WebSocket server maps each connection to a seat, calculates state using server time, then evaluates [referee.cedar](server/referee.cedar) through Cedar WebAssembly. Only authorized actions can change match state. A forbid policy overrides scoring during a shield or respawn. No AWS credentials, paid service or cloud subscription are required.
-
-MediaPipe runs on the player's device. Frames and landmarks stay there. The referee receives commands and an on-target boolean, never camera images, microphone audio, GPS positions or face identities. It checks ammo, timing, membership and defense, but cannot independently verify the client's pose reading. This is a game for friends, not cheat-proof competitive play. A room code is an invitation, so keep it private. The server expires rooms after 30 minutes or a disconnect of more than 25 seconds.
-
-## Development log
-
-- 17 December 2026, 07:59:09 IST — GitHub recorded creation of an empty repository. It had no branches or commits when cloned.
-- 17 December 2026, after the 08:00 IST opening — Team Heisenet began this new project. The first commit records the original snowball concept. The team subsequently chose a winter rifle duel and renamed it Whiteout. See the Git history for implementation milestones.
-
-[Winter Hacks brief](https://www.wemakedevs.org/aws/winter) · [Rules](https://www.wemakedevs.org/aws/winter/rules)
-
-### Credits
-
-Team Heisenet · Monish R and Jenin John S. Development and testing assisted by OpenAI Codex. Key art and range backdrop generated for this project with OpenAI ImageGen. [Recording sources and edits](docs/audio.md) · [Third-party license notices](public/licenses.txt). Browser rendering uses Three.js, on-device detection uses Google MediaPipe, networking uses ws, QR codes use node-qrcode, interface icons use Lucide, and local fonts are Barlow Condensed and Space Grotesk via Fontsource.
+**Team Heisenet · Monish R and Jenin John S** created Whiteout for Winter Hacks 2026. We used OpenAI Codex extensively for implementation, testing, artwork integration, deployment and demo editing. OpenAI ImageGen generated original key art, environment imagery and the demo’s clearly labelled synthetic camera fixtures. The game uses a [custom Blender operator](art/operator.py), Three.js, MediaPipe, Cedar, Lucide, node-qrcode, ws, Barlow Condensed and Space Grotesk. [Audio sources and edits](docs/audio.md) · [Third-party notices](public/licenses.txt) · [Event rules](https://www.wemakedevs.org/aws/winter/rules)

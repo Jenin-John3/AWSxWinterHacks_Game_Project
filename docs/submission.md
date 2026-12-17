@@ -1,28 +1,36 @@
 # Whiteout · Winter Hacks 2026
 
-**Team Heisenet**  
-Monish R and Jenin John S
+**Team Heisenet · Monish R and Jenin John S**
+
+[Play in portrait](https://whiteout-heisenet.campusdrop-fft26.workers.dev/) · [Public repository](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project) · [Map and controls](https://whiteout-heisenet.campusdrop-fft26.workers.dev/how-to-play/)
 
 ## Short write-up
 
-How do you give two friends a winter game when there is no snow outside? Whiteout turns a shared room into a 90-second winter arena. Each player opens the same site on their phone, joins a private duel and aims a virtual rifle by moving the camera. A shared snowstorm periodically cuts visibility. The thermal pulse reveals the tracked torso and briefly blocks hits. Timing that pulse is the choice that decides a close round.
+Plenty of Indian campuses have winter festivals without a flake of snow. We wanted friends to be able to share a snowstorm wherever they are, with just the phones in their pockets.
 
-We use MediaPipe to detect shoulder and hip landmarks on each device. Camera frames and body coordinates stay on the phone. The server receives an on-target flag when a player fires. A friend can join with a QR code, and a camera-free range makes the controls easy to try.
+Whiteout turns a private room into a 90-second duel. Two friends join by code or QR, stay in place and aim by turning their phones. MediaPipe tracks the torso on each device. A blizzard hits both screens at once. The thermal pulse clears the view for 4.7 seconds but protects the player for only 1.25 seconds. Spending it to spot a rival can leave you exposed when the next burst arrives.
 
-We chose the AWS open-source track. Our match server runs [Cedar](https://github.com/cedar-policy/cedar) through WebAssembly. It checks the player's membership, the match phase, magazine state and firing cooldown. A shot can be allowed while the resulting hit is denied because the opponent activated a guard. Both clients see the server's decision. The results screen exposes recent decisions and totals. The referee trusts local pose measurements, so the game is intended for friendly play.
+Playing alone? Join Spiti Relay, a public 3D arena where up to eight players compete for the fast-recharge zone. No camera or code is needed. After a first online visit, players can also practise offline with bots if their browser retains the cache.
 
-AI tools used include OpenAI Codex for implementation and testing and OpenAI ImageGen for the winter artwork. [Audio sources](audio.md) and [third-party notices](../public/licenses.txt) are included.
+### Where AWS fits
 
-## Suggested 2 minute 35 second demonstration
+We chose the [AWS open-source track](https://www.wemakedevs.org/aws/winter). Our server runs [Cedar](https://github.com/cedar-policy/cedar) through WebAssembly. A shot can be legal while its hit is forbidden. Cedar checks membership, round timing, ammunition and cooldowns before the shot, then checks the target’s protection before awarding damage. The result screen shows both decisions for a blocked shot. The [policies](../server/referee.cedar) are shared by the local Node server and our deployed Cloudflare Worker.
 
-| Time      | What to show                                                                                                                                                      |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0–12 s    | Show a storm hitting both screens and one player activating Pulse. Cut to the team name and both names.                                                           |
-| 12–32 s   | Explain the idea of a winter duel anywhere. Show one phone creating a room and the second joining it.                                                             |
-| 32–55 s   | Show camera permission, torso lock, a deliberate miss and a hit. Keep the opponent and both scores visible.                                                       |
-| 55–85 s   | Show an incoming whiteout, a block, the return of visibility, a reload and an elimination.                                                                        |
-| 85–119 s  | Show the actual AWS Cedar code in server/referee.cedar beside the live app. Explain why a legal shot can be blocked. Open the decision list on the result screen. |
-| 119–143 s | Show the two results and a rematch, then switch to the range. Explain that camera frames stay on the phone.                                                       |
-| 143–155 s | End with Monish R, Jenin John S, Team Heisenet and the repository link.                                                                                           |
+Camera frames and body coordinates stay on the device. Camera shots carry a local on-target flag, so this mode depends on fair play. The public arena computes movement, cover and hit geometry on the server.
 
-Record with both players' consent. Use only footage cleared for publication. Keep the final YouTube upload under three minutes, public or unlisted, and check it while signed out. The temporary phone test address should stay out of the video and submission.
+### Tools and attribution
+
+Team Heisenet used OpenAI Codex extensively for code, testing, deployment, documentation and demo production. OpenAI ImageGen provided original game imagery and synthetic adult test images for virtual cameras in the demonstration. We ran real game clients and the real pose detector. The labelled camera demonstration uses simulated feeds. Three.js renders the 3D scene and Blender was used for the operator. [Audio sources](audio.md) · [Third-party notices](../public/licenses.txt)
+
+## Video guide
+
+| Time | What to look for |
+| --- | --- |
+| 0–10 s | A whiteout interrupts a duel. One pulse restores visibility. |
+| 10–26 s | Two browser clients join the same private room. The detector locks onto a torso locally. |
+| 26–36 s | The opponent’s shield blocks a burst. Once it drops, hits count. |
+| 36–52 s | The Cedar rule and actual post-match decision log explain the shield. |
+| 52–70 s | Two live clients enter the public arena alongside bots. The player reaches the relay. |
+| 70–84 s | Scoreboard, offline practice, both creators and the playable QR code. |
+
+The soundtrack uses [Trinarius by Mikael Hellman](https://mikaelhellman.com/tracks/trinarius/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We cut and synchronised the music to the gameplay and mixed it with the recorded game effects.

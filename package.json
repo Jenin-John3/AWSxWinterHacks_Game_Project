@@ -16,7 +16,9 @@
     "prebuild": "node scripts/setup.js",
     "predev": "node scripts/setup.js",
     "phone": "node scripts/phone.js",
+    "package:server": "npm run build && node scripts/pack-server.js",
     "brand": "node scripts/brand.js",
+    "test:package": "node scripts/package-test.js",
     "test:offline": "node scripts/offline-test.js",
     "test:arena": "node scripts/arena-test.js",
     "test:duel": "node scripts/duel-test.js"
@@ -35,6 +37,7 @@
     "@cloudflare/vite-plugin": "2.1.1",
     "@playwright/test": "1.66.0",
     "cf": "1.1.0",
+    "fflate": "0.8.4",
     "prettier": "3.10.3",
     "vite": "8.4.4"
   }
