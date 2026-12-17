@@ -28,8 +28,15 @@ export function deployment(mode, env) {
 }
 
 function metadata(html, site, preview) {
-  const source = html.replaceAll("__WHITEOUT_SITE__", site);
-  if (!preview) return source;
+  // With no public site the canonical link would become href="/". Vite
+  // would then try to import the project directory as an asset.
+  const page = site
+    ? html
+    : html
+        .replace(/\s*<link\s+rel="canonical"[^>]*>/i, "")
+        .replace(/\s*<meta\s+property="og:url"[^>]*>/i, "");
+  const source = page.replaceAll("__WHITEOUT_SITE__", site);
+  if (site && !preview) return source;
   return source
     .replace(/\s*<meta name="robots"[^>]*>/i, "")
     .replace(

@@ -4,7 +4,34 @@ import { once } from "node:events";
 import WebSocket from "ws";
 import { createGameServer } from "../server/index.js";
 import { clientOrigins, acceptsClient, origin } from "../server/origins.js";
-import { deployment } from "../scripts/site.js";
+import { deployment, sitePages } from "../scripts/site.js";
+import { readFileSync } from "node:fs";
+
+test("a clean clone builds without a public URL or a root-directory asset", () => {
+  for (const path of ["index.html", "public/how-to-play/index.html"]) {
+    const html = readFileSync(path, "utf8");
+    for (const mode of ["nodegame", "vercel"]) {
+      const plugin = sitePages(deployment(mode, {}));
+      const local = plugin.transformIndexHtml.handler(html);
+      assert.doesNotMatch(
+        local,
+        /__WHITEOUT_SITE__|rel="canonical"|property="og:url"/,
+      );
+      assert.match(local, /noindex,nofollow/);
+      const release = sitePages(
+        deployment(mode, {
+          WHITEOUT_SITE_URL: "https://whiteout.example",
+          WHITEOUT_MATCH_URL: "https://match.example",
+        }),
+      ).transformIndexHtml.handler(html);
+      assert.match(
+        release,
+        /rel="canonical"\s+href="https:\/\/whiteout\.example\//,
+      );
+      assert.doesNotMatch(release, /noindex|__WHITEOUT_SITE__/);
+    }
+  }
+});
 
 test("public configuration accepts only explicit origins and keeps secrets out", () => {
   for (const value of [

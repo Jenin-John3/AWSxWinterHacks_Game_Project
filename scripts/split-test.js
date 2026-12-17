@@ -27,14 +27,16 @@ async function compile(backend) {
   Object.assign(process.env, {
     VERCEL: "0",
     VERCEL_ENV: "production",
-    VERCEL_PROJECT_PRODUCTION_URL: "whiteout.example",
+    VERCEL_PROJECT_PRODUCTION_URL: backend ? "whiteout.example" : "",
+    VERCEL_URL: "",
     WHITEOUT_SITE_URL: "",
     WHITEOUT_MATCH_URL: backend,
   });
   await build({ mode: "vercel", logLevel: "error", build: { outDir: output } });
   for (const path of ["index.html", "how-to-play/index.html"]) {
     const html = read(path);
-    assert.ok(html.includes(site + "/share.jpg"));
+    assert.ok(html.includes((backend ? site : "") + "/share.jpg"));
+    assert.equal(html.includes('rel="canonical"'), !!backend);
     assert.ok(!html.includes("__WHITEOUT_SITE__"));
     assert.equal(html.includes("noindex"), !backend);
   }
