@@ -88,7 +88,7 @@ export function leaderboard(snapshot, id, room, now, ended) {
         NAMES[p.id] +
         (p.id === id ? " · YOU" : "") +
         "</b><span>" +
-        (p.bot ? "BOT" : "LIVE") +
+        (p.bot ? "BOT" : room < 0 ? "LOCAL" : "LIVE") +
         "</span><strong>" +
         p.score +
         "</strong><span>" +

@@ -21,6 +21,7 @@
     "test:package": "node scripts/package-test.js",
     "test:offline": "node scripts/offline-test.js",
     "test:arena": "node scripts/arena-test.js",
+    "test:reconnect": "node scripts/reconnect-test.js",
     "test:duel": "node scripts/duel-test.js"
   },
   "dependencies": {

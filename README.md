@@ -62,9 +62,10 @@ Install Chrome and FFmpeg to reproduce the browser checks after a build.
 npm run test:duel
 npm run test:arena
 npm run test:offline
+npm run test:reconnect
 ```
 
-These tests use isolated Chromium contexts. The camera test turns a [MediaPipe sample photograph](https://storage.googleapis.com/mediapipe-assets/pose.jpg) into a local virtual camera, runs the real detector, checks the shield, victory, rematch and camera shutdown, and inspects outgoing messages. The arena test checks two connected players, touch, firing, portrait lock and no camera access. The offline test disconnects the browser and plays with bots. Set `WHITEOUT_URL` to a deployment you control to exercise that release. Browser checks do not establish behaviour on physical phones.
+These tests use isolated Chromium contexts. The camera test turns a [MediaPipe sample photograph](https://storage.googleapis.com/mediapipe-assets/pose.jpg) into a local virtual camera, runs the real detector, checks the shield, victory, rematch and camera shutdown, and inspects outgoing messages. The arena test checks two connected players, touch, firing, portrait lock and no camera access. The offline test disconnects the browser and plays with bots. The reconnect test drops both players mid-duel for 13 seconds and verifies the same match resumes. Set `WHITEOUT_URL` to a deployment you control to exercise that release. Browser checks do not establish behaviour on physical phones.
 
 ## Build history and credits
 

@@ -94,6 +94,23 @@ export class DuelRoom extends DurableObject {
       });
     }
   }
+  // Active sockets carry the compact snapshot. With both phones offline,
+  // keep this instance awake just through the reconnect grace period.
+  // No recovery credentials need to be written to persistent storage.
+  deadline() {
+    return Math.min(this.state.expires, this.state.recoverBy ?? Infinity);
+  }
+  scheduleExpiry() {
+    clearTimeout(this.recovery);
+    const until = this.deadline();
+    this.ctx.storage.setAlarm(until);
+    if (!this.sessions.size) {
+      this.recovery = setTimeout(
+        () => this.alarm(),
+        Math.max(1, until - Date.now()),
+      );
+    }
+  }
   webSocketMessage(ws, raw) {
     const t = Date.now(),
       rate = this.limits.get(ws) || { last: t, tokens: 32 };
@@ -110,6 +127,11 @@ export class DuelRoom extends DurableObject {
     }
     if (typeof msg?.action !== "string") return ws.close(1008);
     const { action } = msg;
+    if (this.state && t >= this.deadline()) {
+      const known = this.sessions.has(ws);
+      this.expire();
+      if (known) return;
+    }
     if (action === "ping") return send(ws, { pong: msg.time, now: t });
     let seat = this.sessions.get(ws);
     if (seat === undefined) {
@@ -121,7 +143,6 @@ export class DuelRoom extends DurableObject {
           tokens: [],
           expires: t + 1800000,
         };
-        this.ctx.storage.setAlarm(this.state.expires);
         seat = 0;
       } else {
         if (!this.state || msg.code !== code)
@@ -134,7 +155,6 @@ export class DuelRoom extends DurableObject {
               this.sessions.delete(old);
               old.close(1000);
             }
-          this.ctx.storage.setAlarm(this.state.expires);
         } else if (action === "join") {
           seat = this.state.tokens.length;
           if (!ref.act(this.state.r, seat, "join", t))
@@ -143,6 +163,9 @@ export class DuelRoom extends DurableObject {
       }
       this.sessions.set(ws, seat);
       this.state.tokens[seat] ??= crypto.randomUUID();
+      if (this.sessions.size === this.state.tokens.length)
+        delete this.state.recoverBy;
+      this.scheduleExpiry();
       send(ws, { code, token: this.state.tokens[seat] });
       this.publish({ seat, action });
       return;
@@ -157,16 +180,25 @@ export class DuelRoom extends DurableObject {
     if (e) this.publish(e);
     else send(ws, { now: t, seat, state: this.state.r, rejected: action });
   }
-  webSocketClose(ws) {
+  webSocketClose(ws, code) {
+    // The hibernating API leaves the outgoing side open until we acknowledge.
+    // A browser otherwise waits out the whole reconnect window to close.
+    if (code !== 1006 && ws.readyState !== WebSocket.CLOSED) ws.close(1000);
+    this.disconnect(ws);
+  }
+  disconnect(ws) {
     const seat = this.sessions.get(ws);
     if (!this.sessions.delete(ws) || !this.state) return;
+    // A second disconnect or a partial return must not extend the first deadline.
+    this.state.recoverBy ??= Date.now() + 25000;
     this.publish({ seat, action: "offline" });
-    this.ctx.storage.setAlarm(Math.min(this.state.expires, Date.now() + 25000));
+    this.scheduleExpiry();
   }
   webSocketError(ws) {
-    this.webSocketClose(ws);
+    this.disconnect(ws);
   }
   expire() {
+    clearTimeout(this.recovery);
     for (const ws of this.sessions.keys())
       if (ws.readyState === 1) fail(ws, "Room closed. Start a new match.");
     this.sessions.clear();
@@ -174,6 +206,8 @@ export class DuelRoom extends DurableObject {
     this.ctx.storage.deleteAlarm();
   }
   alarm() {
+    if (!this.state) return;
+    if (Date.now() < this.deadline()) return this.scheduleExpiry();
     this.expire();
   }
 }
