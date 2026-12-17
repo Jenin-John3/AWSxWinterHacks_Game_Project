@@ -1,62 +1,111 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0a141b">
-<meta name="description" content="Whiteout by Team Heisenet. A winter camera duel for two phones in one place.">
-<title>WHITEOUT — Heisenet</title>
-<link rel="icon" href="/mark.svg" type="image/svg+xml">
-<link rel="preload" href="/whiteout.webp" as="image">
-<link rel="stylesheet" href="/src/style.css">
-</head>
-<body>
-<div id="app">
-<div id="art"></div>
-<div id="world" hidden>
-<video id="camera" autoplay playsinline muted></video>
-<canvas id="field"></canvas>
-<canvas id="weapon"></canvas>
-<div class="vignette"></div>
-</div>
-<canvas id="fx"></canvas>
-<header id="top">
-<button class="brand" data-act="credits" aria-label="Team Heisenet credits"><img src="/mark.svg" alt="">HEISENET</button>
-<div class="tools">
-<button class="icon" data-act="sound" aria-label="Mute audio"><i data-lucide="volume-2"></i></button>
-<button class="icon" data-act="help" aria-label="How to play"><i data-lucide="circle-help"></i></button>
-<button class="icon" data-act="fullscreen" aria-label="Toggle fullscreen"><i data-lucide="maximize"></i></button>
-</div>
-</header>
-<main id="menu">
-<div class="eyebrow"><b></b> AR&ensp; / &ensp;WINTER COMBAT</div>
-<h1>WHITEOUT</h1>
-<p class="tagline">Two phones. One arena. Beat the storm.</p>
-<div class="choices">
-<button class="action primary" data-act="host"><i data-lucide="crosshair"></i> Create duel <i data-lucide="chevrons-right"></i></button>
-<button class="action" data-act="join"><i data-lucide="scan-line"></i> Join with code <i data-lucide="chevron-right"></i></button>
-<div class="extras">
-<button data-act="range"><i data-lucide="target"></i> Firing range</button>
-<button data-act="solo"><i data-lucide="scan"></i> Solo camera</button>
-</div>
-</div>
-</main>
-<footer id="footer"><button data-act="credits">TEAM HEISENET <span>/</span> WINTER HACKS 2026</button><button data-act="help"><i data-lucide="book-open"></i> Field manual</button></footer>
-<section id="panel" hidden></section>
-<div id="hud" hidden>
-<button class="icon" id="exit" data-act="exit" aria-label="Match menu"><i data-lucide="menu"></i></button>
-<div id="score"></div>
-<div id="link"><i data-lucide="signal"></i><span></span></div>
-<div id="vitals"><span id="health"></span><span id="ammo"></span></div>
-<div id="controls">
-<button class="pad" id="pulse" aria-label="Thermal pulse"><i data-lucide="waves"></i><span>Pulse</span></button>
-<button class="pad" id="ads" aria-label="Aim down sights"><i data-lucide="scan"></i><span>Aim</span></button>
-<button class="pad" id="reload" aria-label="Reload"><i data-lucide="rotate-cw"></i><span>Reload</span></button>
-<button id="fire" aria-label="Fire"><i data-lucide="crosshair"></i></button>
-</div>
-</div>
-<div id="overlay" hidden></div>
-<div id="toast" role="status" hidden></div>
-</div>
-<script type="module" src="/src/main.js"></script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0a141b" />
+    <meta
+      name="description"
+      content="Whiteout by Team Heisenet. A winter camera duel for two phones in one place."
+    />
+    <title>WHITEOUT — Heisenet</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="/whiteout.webp" as="image" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="art"></div>
+      <div id="world" hidden>
+        <video id="camera" autoplay playsinline muted></video>
+        <canvas id="field"></canvas>
+        <canvas id="weapon"></canvas>
+        <div class="vignette"></div>
+      </div>
+      <canvas id="fx"></canvas>
+      <header id="top">
+        <button
+          class="brand"
+          data-act="credits"
+          aria-label="Team Heisenet credits"
+        >
+          <img src="/mark.svg" alt="" />HEISENET
+        </button>
+        <div class="tools">
+          <button class="icon" data-act="sound" aria-label="Mute audio">
+            <i data-lucide="volume-2"></i>
+          </button>
+          <button class="icon" data-act="help" aria-label="How to play">
+            <i data-lucide="circle-help"></i>
+          </button>
+          <button
+            class="icon"
+            data-act="fullscreen"
+            aria-label="Toggle fullscreen"
+          >
+            <i data-lucide="maximize"></i>
+          </button>
+        </div>
+      </header>
+      <main id="menu">
+        <div class="eyebrow"><b></b> AR&ensp; / &ensp;WINTER COMBAT</div>
+        <h1>WHITEOUT</h1>
+        <p class="tagline">Two phones. One arena. Beat the storm.</p>
+        <div class="choices">
+          <button class="action primary" data-act="host">
+            <i data-lucide="crosshair"></i> Create duel
+            <i data-lucide="chevrons-right"></i>
+          </button>
+          <button class="action" data-act="join">
+            <i data-lucide="scan-line"></i> Join with code
+            <i data-lucide="chevron-right"></i>
+          </button>
+          <div class="extras">
+            <button data-act="range">
+              <i data-lucide="target"></i> Firing range
+            </button>
+            <button data-act="solo">
+              <i data-lucide="scan"></i> Solo camera
+            </button>
+          </div>
+        </div>
+      </main>
+      <footer id="footer">
+        <button data-act="credits">
+          TEAM HEISENET <span>/</span> WINTER HACKS 2026</button
+        ><button data-act="help">
+          <i data-lucide="book-open"></i> Field manual
+        </button>
+      </footer>
+      <section id="panel" hidden></section>
+      <div id="hud" hidden>
+        <button class="icon" id="exit" data-act="exit" aria-label="Match menu">
+          <i data-lucide="menu"></i>
+        </button>
+        <div id="score"></div>
+        <div id="link"><i data-lucide="signal"></i><span></span></div>
+        <div id="vitals"><span id="health"></span><span id="ammo"></span></div>
+        <div id="controls">
+          <button class="pad" id="pulse" aria-label="Thermal pulse">
+            <i data-lucide="waves"></i><span>Pulse</span>
+          </button>
+          <button class="pad" id="ads" aria-label="Aim down sights">
+            <i data-lucide="scan"></i><span>Aim</span>
+          </button>
+          <button class="pad" id="reload" aria-label="Reload">
+            <i data-lucide="rotate-cw"></i><span>Reload</span>
+          </button>
+          <button id="fire" aria-label="Fire">
+            <i data-lucide="crosshair"></i>
+          </button>
+        </div>
+      </div>
+      <div id="overlay" hidden></div>
+      <div id="toast" role="status" hidden></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

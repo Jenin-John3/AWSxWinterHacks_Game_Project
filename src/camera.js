@@ -122,8 +122,12 @@ export class Camera {
   fresh(now) {
     // Bound the lifetime of a result from both capture and delivery. A loaded
     // phone should not lose every detection while the next frame is in flight.
-    return now-this.at<900 && now-this.received<430 && !this.video.paused &&
-      this.stream?.getVideoTracks()[0]?.readyState==='live';
+    return (
+      now - this.at < 900 &&
+      now - this.received < 430 &&
+      !this.video.paused &&
+      this.stream?.getVideoTracks()[0]?.readyState === "live"
+    );
   }
   async sample(now) {
     const v = this.video;
@@ -140,9 +144,11 @@ export class Camera {
     this.lastVideo = v.currentTime;
     try {
       if (this.worker) {
-        const ratio = Math.min(1,512 / Math.max(v.videoWidth,v.videoHeight));
+        const ratio = Math.min(1, 512 / Math.max(v.videoWidth, v.videoHeight));
         const frame = await createImageBitmap(v, {
-          resizeWidth: Math.round(v.videoWidth*ratio), resizeHeight:Math.round(v.videoHeight*ratio),resizeQuality:'low'
+          resizeWidth: Math.round(v.videoWidth * ratio),
+          resizeHeight: Math.round(v.videoHeight * ratio),
+          resizeQuality: "low",
         });
         if (!this.worker || this.stopped) {
           frame.close();

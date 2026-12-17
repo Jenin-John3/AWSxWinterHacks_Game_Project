@@ -17,7 +17,7 @@ const types = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".wasm": "application/wasm",
-  ".woff":"font/woff",
+  ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".mp3": "audio/mpeg",
   ".ogg": "audio/ogg",
@@ -32,9 +32,11 @@ function files() {
     for (const path of readdirSync(root, { recursive: true })) {
       const mime = types[extname(path)];
       if (mime) {
-        const bytes=readFileSync(join(root,path));
-        const packed=/\.(wasm|js|css|html|svg|task)$/.test(path)?gzipSync(bytes,{level:5}):null;
-        assets.set("/"+path.replaceAll("\\","/"),[mime,bytes,packed]);
+        const bytes = readFileSync(join(root, path));
+        const packed = /\.(wasm|js|css|html|svg|task)$/.test(path)
+          ? gzipSync(bytes, { level: 5 })
+          : null;
+        assets.set("/" + path.replaceAll("\\", "/"), [mime, bytes, packed]);
       }
     }
   return assets;
@@ -77,17 +79,18 @@ export function createGameServer({ grace = 25000 } = {}) {
       res.writeHead(404);
       return res.end();
     }
-    const compressed=file[2] && /\bgzip\b/.test(req.headers['accept-encoding']||'');
-    const body=compressed?file[2]:file[1];
-    if(compressed)res.setHeader('Content-Encoding','gzip');
+    const compressed =
+      file[2] && /\bgzip\b/.test(req.headers["accept-encoding"] || "");
+    const body = compressed ? file[2] : file[1];
+    if (compressed) res.setHeader("Content-Encoding", "gzip");
     res.writeHead(200, {
-      "Vary":"Accept-Encoding",
+      Vary: "Accept-Encoding",
       "Content-Type": file[0],
       "Cache-Control":
         path.startsWith("/assets/") || path.startsWith("/vision/")
           ? "public,max-age=86400"
           : "no-cache",
-      "Content-Length":body.length,
+      "Content-Length": body.length,
     });
     res.end(body);
   });

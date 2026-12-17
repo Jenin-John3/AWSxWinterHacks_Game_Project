@@ -29,6 +29,14 @@ npm start
 
 Visit http://127.0.0.1:4173 on the host. The production build fetches the pinned Pose Landmarker Lite file and verifies its SHA-256. The game server serves only compiled files plus /health and the /match socket. Phone cameras require a secure origin. For two phones, forward the loopback port through a trusted HTTPS reverse proxy with WebSocket support that preserves Host. Share that URL with both phones. Do not expose your working directory or development server.
 
+### Free two-phone test link
+
+After the build, run `npm run phone` with OpenSSH Client installed. It starts a loopback-only game server on a random port, then requests a temporary public HTTPS link from Pinggy. The terminal shows a QR code. Use **Enter site** in the browser. Keep the terminal open and the PC awake. The test link lasts about one hour. Stop it with Ctrl+C. Run the command again for a new link. This opens a public tunnel, so anyone with the URL can access the compiled game. The address may contain the host's IP. Do not use that temporary link in the final submission.
+
+### Reproduce the camera test
+
+Install Chrome and FFmpeg. After building, run `npm run test:duel`. Playwright gives two isolated Chrome sessions a local virtual camera made from Google's [MediaPipe test photograph](https://storage.googleapis.com/mediapipe-assets/pose.jpg). The test exercises joining by invitation, target lock, defense, scoring, the Cedar decision list, rematch and camera shutdown. The test fixture stays in the ignored `.local` folder. It is not part of the published game. Physical phone checks are still useful for Safari, autofocus and touch ergonomics.
+
 ## AWS integration
 
 Every mode uses the [AWS open-source Cedar engine](https://github.com/cedar-policy/cedar) listed in the [event brief](https://www.wemakedevs.org/aws/winter). The WebSocket server maps each connection to a seat, calculates state using server time, then evaluates [referee.cedar](server/referee.cedar) through Cedar WebAssembly. Only authorized actions can change match state. A forbid policy overrides scoring during a shield or respawn. No AWS credentials, paid service or cloud subscription are required.
@@ -44,4 +52,4 @@ MediaPipe runs on the player's device. Frames and landmarks stay there. The refe
 
 ### Credits
 
-Team Heisenet · Monish R and Jenin John S. Development and testing assisted by OpenAI Codex. Key art and range backdrop generated for this project with OpenAI ImageGen. [Recording sources and edits](docs/audio.md). Browser rendering uses Three.js, on-device detection uses Google MediaPipe, networking uses ws, QR codes use node-qrcode, interface icons use Lucide, and local fonts are Barlow Condensed and Space Grotesk via Fontsource.
+Team Heisenet · Monish R and Jenin John S. Development and testing assisted by OpenAI Codex. Key art and range backdrop generated for this project with OpenAI ImageGen. [Recording sources and edits](docs/audio.md) · [Third-party license notices](public/licenses.txt). Browser rendering uses Three.js, on-device detection uses Google MediaPipe, networking uses ws, QR codes use node-qrcode, interface icons use Lucide, and local fonts are Barlow Condensed and Space Grotesk via Fontsource.

@@ -1,295 +1,824 @@
-import './hud.css';
-import {createIcons,Volume2,VolumeX,Maximize,CircleHelp,Crosshair,ChevronsRight,ChevronRight,ScanLine,Scan,Target,BookOpen,RotateCw,Signal,Waves,Menu,X,Copy,Camera as CamIcon,ShieldCheck,Users,ArrowRight,LogOut,RefreshCw,SwitchCamera} from 'lucide';
-import QRCode from 'qrcode';
-import {Field,context,snowfall,preloadRange,clamp} from './field.js';
-import {Camera} from './camera.js';
-import {Link} from './network.js';
-import {rules as R,phase,loaded} from './rules.js';
-import {project,onTarget} from './pose.js';
-import {unlock,sound,wind,setMuted} from './audio.js';
+import "./hud.css";
+import {
+  createIcons,
+  Volume2,
+  VolumeX,
+  Maximize,
+  CircleHelp,
+  Crosshair,
+  ChevronsRight,
+  ChevronRight,
+  ScanLine,
+  Scan,
+  Target,
+  BookOpen,
+  RotateCw,
+  Signal,
+  Waves,
+  Menu,
+  X,
+  Copy,
+  Camera as CamIcon,
+  ShieldCheck,
+  ArrowRight,
+  LogOut,
+  RefreshCw,
+  SwitchCamera,
+} from "lucide";
+import QRCode from "qrcode";
+import { Field, context, snowfall, preloadRange } from "./field.js";
+import { Camera } from "./camera.js";
+import { Link } from "./network.js";
+import { rules as R, phase, loaded } from "./rules.js";
+import { project, onTarget } from "./pose.js";
+import { unlock, sound, wind, setMuted } from "./audio.js";
 
-const $=id=>document.getElementById(id);
-const app=$('app'),menu=$('menu'),panel=$('panel'),overlay=$('overlay'),world=$('world'),hud=$('hud'),video=$('camera'),fx=$('fx');
-const field=new Field(video,fx,$('field'));
-const icons={Volume2,VolumeX,Maximize,CircleHelp,Crosshair,ChevronsRight,ChevronRight,ScanLine,Scan,Target,BookOpen,RotateCw,Signal,Waves,Menu,X,Copy,Camera:CamIcon,ShieldCheck,Users,ArrowRight,LogOut,RefreshCw,SwitchCamera};
-const refresh=()=>createIcons({icons});
-const icon=k=>'<i data-lucide="'+k+'"></i>';
-const action=(act,label,ic='arrow-right',primary=true)=>'<button class="action '+(primary?'primary':'')+'" data-act="'+act+'">'+icon(ic)+label+icon('chevron-right')+'</button>';
-const close=act=>'<button class="icon" data-act="'+act+'" aria-label="Close">'+icon('x')+'</button>';
-function sheet(dest,label,title,html,back='back'){
-  dest.innerHTML='<section class="sheet"><div class="sheethead"><div class="label">'+label+'</div>'+close(back)+'</div><h2>'+title+'</h2>'+html+'</section>';
-  dest.hidden=false;refresh();
+const $ = (id) => document.getElementById(id);
+const app = $("app"),
+  menu = $("menu"),
+  panel = $("panel"),
+  overlay = $("overlay"),
+  world = $("world"),
+  hud = $("hud"),
+  video = $("camera"),
+  fx = $("fx");
+const field = new Field(video, fx, $("field"));
+const icons = {
+  Volume2,
+  VolumeX,
+  Maximize,
+  CircleHelp,
+  Crosshair,
+  ChevronsRight,
+  ChevronRight,
+  ScanLine,
+  Scan,
+  Target,
+  BookOpen,
+  RotateCw,
+  Signal,
+  Waves,
+  Menu,
+  X,
+  Copy,
+  Camera: CamIcon,
+  ShieldCheck,
+  ArrowRight,
+  LogOut,
+  RefreshCw,
+  SwitchCamera,
+};
+const refresh = () => createIcons({ icons });
+const icon = (k) => '<i data-lucide="' + k + '"></i>';
+const action = (act, label, ic = "arrow-right", primary = true) =>
+  '<button class="action ' +
+  (primary ? "primary" : "") +
+  '" data-act="' +
+  act +
+  '">' +
+  icon(ic) +
+  label +
+  icon("chevron-right") +
+  "</button>";
+const close = (act) =>
+  '<button class="icon" data-act="' +
+  act +
+  '" aria-label="Close">' +
+  icon("x") +
+  "</button>";
+function sheet(dest, label, title, html, back = "back") {
+  dest.innerHTML =
+    '<section class="sheet"><div class="sheethead"><div class="label">' +
+    label +
+    "</div>" +
+    close(back) +
+    "</div><h2>" +
+    title +
+    "</h2>" +
+    html +
+    "</section>";
+  dest.hidden = false;
+  refresh();
 }
-function dialog(title,html,label='WHITEOUT / FIELD OPS'){
-  firing=false;sheet(overlay,label,title,html,'dismiss');
+function dialog(title, html, label = "WHITEOUT / FIELD OPS") {
+  firing = false;
+  sheet(overlay, label, title, html, "dismiss");
 }
 let toastTimer;
-function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3400)}
-let screen='home',link,r,seat=0,cam,weaponDraw,weaponPromise,online=true,connected=true,muted=false,modelReady=false,engine='',invite='',firing=false,lastRound=0,finished=false;
-let lastTime=0,lastHud='',lastWind=-1,repeatAt=0,tapPending=false,keepAwake;
-const validCode=x=>/^[A-HJ-NP-Z2-9]{6}$/.test(x);
-function show(name){
- screen=name;menu.hidden=name!=='home';panel.hidden=true;overlay.hidden=true;
- world.hidden=name!=='preview'&&name!=='playing';hud.hidden=name!=='playing';
- app.className=name;video.hidden=!cam;
- $('weapon').hidden=name!=='playing';
- $('field').hidden=name!=='playing';
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("toast").hidden = true), 3400);
 }
-function loadWeapon(){
- return weaponPromise??=import('./rifle.js').then(m=>weaponDraw=m.createWeapon($('weapon'))).catch(e=>{console.warn(e);toast('3D unavailable. Using the flat sight.')});
+let screen = "home",
+  link,
+  r,
+  seat = 0,
+  cam,
+  weaponDraw,
+  weaponPromise,
+  online = true,
+  connected = true,
+  muted = false,
+  modelReady = false,
+  engine = "",
+  invite = "",
+  firing = false,
+  lastRound = 0,
+  finished = false;
+let lastTime = 0,
+  lastHud = "",
+  lastWind = -1,
+  repeatAt = 0,
+  tapPending = false,
+  keepAwake;
+const validCode = (x) => /^[A-HJ-NP-Z2-9]{6}$/.test(x);
+function show(name) {
+  screen = name;
+  menu.hidden = name !== "home";
+  panel.hidden = true;
+  overlay.hidden = true;
+  world.hidden = name !== "preview" && name !== "playing";
+  hud.hidden = name !== "playing";
+  app.className = name;
+  video.hidden = !cam;
+  $("weapon").hidden = name !== "playing";
+  $("field").hidden = name !== "playing";
 }
-async function wake(){
- try{if(!keepAwake&&navigator.wakeLock)keepAwake=await navigator.wakeLock.request('screen');keepAwake?.addEventListener('release',()=>keepAwake=null)}catch{}
+function loadWeapon() {
+  return (weaponPromise ??= import("./rifle.js")
+    .then((m) => (weaponDraw = m.createWeapon($("weapon"))))
+    .catch((e) => {
+      console.warn(e);
+      toast("3D unavailable. Using the flat sight.");
+    }));
 }
-function home(){
- firing=false;tapPending=false;field.reset();wind(0);lastWind=-1;lastRound=0;finished=false;modelReady=false;keepAwake?.release();
- link?.close();link=null;cam?.shutdown();cam=null;r=null;invite='';connected=online=true;lastHud='';
- history.replaceState(null,'',location.pathname);show('home');
+async function wake() {
+  try {
+    if (!keepAwake && navigator.wakeLock)
+      keepAwake = await navigator.wakeLock.request("screen");
+    keepAwake?.addEventListener("release", () => (keepAwake = null));
+  } catch {}
 }
-function joinForm(code=''){
- show('join');
- sheet(panel,'DUEL / 02','Join duel','<p>Enter the six characters on your friend’s phone.</p><form id="joinForm"><input id="code" class="entry" aria-label="Room code" required minlength="6" maxlength="6" autocorrect="off" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="ABC123">'+action('submit','Join duel','scan-line')+'</form>');
- $('code').value=code;
- $('code').oninput=e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
- $('joinForm').onsubmit=e=>{e.preventDefault();const value=$('code').value.toUpperCase();if(!validCode(value))return toast('Check your room code. Use A–Z except I and O, and 2–9.');connect({action:'join',code:value})};
- if(!code)$('code').focus();
+function home() {
+  firing = false;
+  tapPending = false;
+  field.reset();
+  wind(0);
+  lastWind = -1;
+  lastRound = 0;
+  finished = false;
+  modelReady = false;
+  keepAwake?.release();
+  link?.close();
+  link = null;
+  cam?.shutdown();
+  cam = null;
+  r = null;
+  invite = "";
+  connected = online = true;
+  lastHud = "";
+  history.replaceState(null, "", location.pathname);
+  show("home");
 }
-function connect(command){
- show('connect');
- sheet(panel,'PRIVATE SESSION','Connecting…','<p>Finding the match server.</p>');
- loadWeapon();
- if(command.mode==='range')preloadRange();
- link=new Link(command,packet,ok=>{connected=ok;if(!ok){firing=false;toast('Reconnecting…')}},message=>{
-   const retry=command.action==='join'&&screen==='connect';
-   if(screen==='summary'){link.close();link=null;const again=panel.querySelector('[data-act="again"]');if(again)again.disabled=true;toast('Room closed. Your result is saved here.');return}
-   home();if(retry)joinForm(command.code);toast(message);
- });
+function joinForm(code = "") {
+  show("join");
+  sheet(
+    panel,
+    "DUEL / 02",
+    "Join duel",
+    '<p>Enter the six characters on your friend’s phone.</p><form id="joinForm"><input id="code" class="entry" aria-label="Room code" required minlength="6" maxlength="6" autocorrect="off" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="ABC234">' +
+      action("submit", "Join duel", "scan-line") +
+      "</form>",
+  );
+  $("code").value = code;
+  $("code").oninput = (e) =>
+    (e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+  $("joinForm").onsubmit = (e) => {
+    e.preventDefault();
+    const value = $("code").value.toUpperCase();
+    if (!validCode(value))
+      return toast("Check your room code. Use A–Z except I and O, and 2–9.");
+    connect({ action: "join", code: value });
+  };
+  if (!code) $("code").focus();
 }
-function packet(m){
- const previous=r;
- r=m.state;seat=m.seat;
- if(m.engine)engine=m.engine;
- if(m.online){
-   online=m.online.every(Boolean);
-   if(!online){firing=false;toast('Opponent reconnecting…')}
- }
- if(!r.start){
-   if(screen==='connect'||screen==='lobby') lobby();
-   if(screen==='preview'&&$('previewStatus'))updatePreview();
-   return;
- }
- if(lastRound!==r.round){
-   lastRound=r.round;finished=false;field.reset();lastHud='';firing=false;repeatAt=0;
-   show('playing');wake();sound('tap');
- }
- const e=m.event;
- if(e&&e.action==='fire'){
-   const t=performance.now();
-   if(e.seat===seat){
-    if(['tag','down','block'].includes(e.hit)){
-     field.impact=t;field.outcome=e.hit;field.damage=e.damage;
-     sound(e.hit==='down'?'down':'hit');
+function connect(command) {
+  show("connect");
+  sheet(
+    panel,
+    "PRIVATE SESSION",
+    "Connecting…",
+    "<p>Finding the match server.</p>",
+  );
+  loadWeapon();
+  if (command.mode === "range") preloadRange();
+  link = new Link(
+    command,
+    packet,
+    (ok) => {
+      connected = ok;
+      if (!ok) {
+        firing = false;
+        toast("Reconnecting…");
+      }
+    },
+    (message) => {
+      const retry = command.action === "join" && screen === "connect";
+      if (screen === "summary") {
+        link.close();
+        link = null;
+        const again = panel.querySelector('[data-act="again"]');
+        if (again) again.disabled = true;
+        toast("Room closed. Your result is saved here.");
+        return;
+      }
+      home();
+      if (retry) joinForm(command.code);
+      toast(message);
+    },
+  );
+}
+function packet(m) {
+  const previous = r;
+  r = m.state;
+  seat = m.seat;
+  if (m.engine) engine = m.engine;
+  if (m.online) {
+    online = m.online.every(Boolean);
+    if (!online) {
+      firing = false;
+      toast("Opponent reconnecting…");
     }
-   }else if(['tag','down'].includes(e.hit)){
-    field.hurt=t;sound('incoming');
-    if(e.hit==='down'){field.aim=false;firing=false}
-   }
- }
- const p=r.players[seat];
- if(previous&&p.reloadAt>previous.players[seat].reloadAt)sound('reload');
- if(e?.seat===seat&&e.action==='pulse')sound('pulse');
- if(finished&&e?.action==='rematch')results();
+  }
+  if (!r.start) {
+    if (screen === "connect" || screen === "lobby") lobby();
+    if (screen === "preview" && $("previewStatus")) updatePreview();
+    return;
+  }
+  if (lastRound !== r.round) {
+    lastRound = r.round;
+    finished = false;
+    field.reset();
+    lastHud = "";
+    firing = false;
+    repeatAt = 0;
+    show("playing");
+    if (cam) {
+      cam.stream.getVideoTracks().forEach((track) => (track.enabled = true));
+      video.play().catch(() => {});
+      cam.reset();
+    }
+    wake();
+    sound("tap");
+  }
+  const e = m.event;
+  if (e && e.action === "fire") {
+    const t = performance.now();
+    if (e.seat === seat) {
+      if (["tag", "down", "block"].includes(e.hit)) {
+        field.impact = t;
+        field.outcome = e.hit;
+        field.damage = e.damage;
+        sound(e.hit === "down" ? "down" : "hit");
+      }
+    } else if (["tag", "down"].includes(e.hit)) {
+      field.hurt = t;
+      sound("incoming");
+      if (e.hit === "down") {
+        field.aim = false;
+        firing = false;
+      }
+    }
+  }
+  const p = r.players[seat];
+  if (previous && p.reloadAt > previous.players[seat].reloadAt) sound("reload");
+  if (e?.seat === seat && e.action === "pulse") sound("pulse");
+  if (finished && e?.action === "rematch") results();
 }
-const privacy='<div class="note">'+icon('shield-check')+'Camera stays on your phone. No recording.</div>';
-function lobby(){
- show('lobby');
- const duel=r.mode==='duel',range=r.mode==='range',host=duel&&!seat;
- invite=location.origin+location.pathname+'#join='+r.code;
- let html='';
- if(host&&r.players.length<2){
-  html='<div class="invite"><div><div class="code">'+r.code+'</div><button class="plain" data-act="copy">'+icon('copy')+' Copy invite</button></div><img id="qr" alt="Scan to join"></div>';
- }else if(duel)html='<div class="line"><span>ROOM '+r.code+'</span><b>'+(r.players[1-seat]?.ready?'RIVAL READY':'2 / 2 CONNECTED')+'</b></div>';
- if(range){
-  html+='<p>Hit moving plates for 45 seconds. Tap a target or use your mouse. Press <strong>R</strong> to reload and <strong>Q</strong> to clear a whiteout.</p>'+action('ready','Start drill','target');
- }else{
-  html+='<p>'+(duel?'First to <strong>3 eliminations</strong> wins. ':'Score as many torso hits as you can in <strong>30 seconds</strong>. ')+'Play with a willing partner in a clear, private space. Stay in place and keep others out of frame.</p>'+privacy+action('camera','Enable camera','camera');
- }
- sheet(panel,range?'TRAINING / 45s':duel?'CAMERA DUEL / 90s':'PRACTICE / 30s',range?'Firing range':duel?host&&r.players.length<2?'Invite a rival':'Rival connected':'Solo camera',html);
- const qr=$('qr');if(qr)QRCode.toDataURL(invite,{width:240,margin:2}).then(url=>qr.src=url).catch(()=>qr.hidden=true);
+const privacy =
+  '<div class="note">' +
+  icon("shield-check") +
+  "Camera stays on your phone. No recording.</div>";
+function lobby() {
+  show("lobby");
+  const duel = r.mode === "duel",
+    range = r.mode === "range",
+    host = duel && !seat;
+  invite = location.origin + location.pathname + "#join=" + r.code;
+  let html = "";
+  if (host && r.players.length < 2) {
+    html =
+      '<div class="invite"><div><div class="code">' +
+      r.code +
+      '</div><button class="plain" data-act="copy">' +
+      icon("copy") +
+      ' Copy invite</button></div><img id="qr" alt="Scan to join"></div>';
+  } else if (duel)
+    html =
+      '<div class="line"><span>ROOM ' +
+      r.code +
+      "</span><b>" +
+      (r.players[1 - seat]?.ready ? "RIVAL READY" : "2 / 2 CONNECTED") +
+      "</b></div>";
+  if (range) {
+    html +=
+      "<p>Hit moving plates for 45 seconds. Tap a target or use your mouse. Press <strong>R</strong> to reload and <strong>Q</strong> to clear a whiteout.</p>" +
+      action("ready", "Start drill", "target");
+  } else {
+    html +=
+      "<p>" +
+      (duel
+        ? "First to <strong>3 eliminations</strong> wins. "
+        : "Score as many torso hits as you can in <strong>30 seconds</strong>. ") +
+      "Play with a willing partner in a clear, private space. Stay in place and keep others out of frame.</p>" +
+      privacy +
+      action("camera", "Enable camera", "camera");
+  }
+  sheet(
+    panel,
+    range ? "TRAINING / 45s" : duel ? "CAMERA DUEL / 90s" : "PRACTICE / 30s",
+    range
+      ? "Firing range"
+      : duel
+        ? host && r.players.length < 2
+          ? "Invite a rival"
+          : "Rival connected"
+        : "Solo camera",
+    html,
+  );
+  const qr = $("qr");
+  if (qr)
+    QRCode.toDataURL(invite, { width: 240, margin: 2 })
+      .then((url) => (qr.src = url))
+      .catch(() => (qr.hidden = true));
 }
-async function prepare(front=false){
- if(!r)return;
- cam?.shutdown();modelReady=false;
- const local=cam=new Camera(video);
- show('loading');
- sheet(panel,'ON-DEVICE VISION','Calibrating…','<p>Allow camera access. The first load downloads the detector and may take a moment.</p>'+privacy);
- try{
-   await Promise.all([local.open(front),local.load(),loadWeapon()]);
-   if(cam!==local)return;
-   modelReady=true;
-   show('preview');updatePreview();
- }catch(e){
-   if(cam!==local)return;
-   local.shutdown();cam=null;
-   sheet(panel,'CAMERA','Camera offline','<p id="problem"></p>'+action('camera','Retry','refresh-cw')+action('goRange','Try firing range','target',false));
-   $('problem').textContent=e.message;
- }
+async function prepare(front = false) {
+  if (!r) return;
+  cam?.shutdown();
+  modelReady = false;
+  const local = (cam = new Camera(video));
+  show("loading");
+  sheet(
+    panel,
+    "ON-DEVICE VISION",
+    "Calibrating…",
+    "<p>Allow camera access. The first load downloads the detector and may take a moment.</p>" +
+      privacy,
+  );
+  try {
+    await Promise.all([local.open(front), local.load(), loadWeapon()]);
+    if (cam !== local) return;
+    modelReady = true;
+    show("preview");
+    video.style.filter = "none";
+    video.style.setProperty("--zoom", 1);
+    video.play().catch(() => {});
+    updatePreview();
+  } catch (e) {
+    if (cam !== local) return;
+    local.shutdown();
+    cam = null;
+    sheet(
+      panel,
+      "CAMERA",
+      "Camera offline",
+      '<p id="problem"></p>' +
+        action("camera", "Retry", "refresh-cw") +
+        action("goRange", "Try firing range", "target", false),
+    );
+    $("problem").textContent = e.message;
+  }
 }
-function updatePreview(){
- const p=r.players[seat],waiting=r.mode==='duel'&&!r.players[1-seat];
- panel.innerHTML='<section class="sheet"><div class="label" id="previewStatus">Tracking</div><p>'+(waiting?'Share code <strong>'+r.code+'</strong> with your friend.':p.ready?'Waiting for your rival to get ready.':'Frame your partner’s shoulders and waist.')+'</p>'+(p.ready?'':action('ready','Ready','crosshair'))+'<div class="extras">'+(p.ready?'':'<button data-act="switch">'+icon('switch-camera')+' Flip</button>')+(waiting?'<button data-act="copy">Copy invite</button>':'')+'<button data-act="back">Leave</button></div></section>';
- panel.hidden=false;refresh();
+function updatePreview() {
+  const p = r.players[seat],
+    waiting = r.mode === "duel" && !r.players[1 - seat];
+  panel.innerHTML =
+    '<section class="sheet"><div class="label" id="previewStatus">Tracking</div><p>' +
+    (waiting
+      ? "Share code <strong>" + r.code + "</strong> with your friend."
+      : p.ready
+        ? "Waiting for your rival to get ready."
+        : "Frame your partner’s shoulders and waist.") +
+    "</p>" +
+    (p.ready ? "" : action("ready", "Ready", "crosshair")) +
+    '<div class="extras">' +
+    (p.ready
+      ? ""
+      : '<button data-act="switch">' +
+        icon("switch-camera") +
+        " Flip</button>") +
+    (waiting ? '<button data-act="copy">Copy invite</button>' : "") +
+    '<button data-act="back">Leave</button></div></section>';
+  panel.hidden = false;
+  refresh();
 }
-function results(){
- firing=false;finished=true;wind(0);lastWind=-1;show('summary');keepAwake?.release();
- const p=r.players[seat],other=r.players[1-seat],duel=!!other;
- const title=duel?(p.score===other.score?'Draw':p.score>other.score?'Victory':'Defeat'):'Drill complete';
- const accuracy=p.shots?Math.round(100*p.hits/p.shots):0;
- const tally=duel?p.score+' : '+other.score:p.score;
- const stats=[[''+tally,duel?'SCORE':'HITS'],[accuracy+'%','ACCURACY'],[duel?p.blocks:p.shots,duel?'BLOCKS':'SHOTS']];
- let html='<div class="stats">'+stats.map(([v,l])=>'<div><strong>'+v+'</strong><small>'+l+'</small></div>').join('')+'</div>';
- html+='<details><summary>AWS Cedar · '+(r.audit.allow+r.audit.deny)+' decisions</summary><p>'+engine+' evaluated room access, firing, hits and protection on the match server. '+r.audit.allow+' allowed, '+r.audit.deny+' denied.</p>'+r.audit.recent.map(a=>'<div class="line"><span>'+(a.seat===seat?'YOU':'RIVAL')+' / '+a.action.toUpperCase()+'</span><b>'+a.decision.toUpperCase()+'</b></div>').join('')+'</details>';
- html+=p.again?'<p>Waiting for your rival…</p>':action('again',other?.again?'Accept rematch':duel?'Rematch':'Play again','refresh-cw');
- html+='<button class="plain" data-act="back">Main menu</button>';
- sheet(panel,'ROUND '+r.round+' / '+(duel?'CAMERA DUEL':'TRAINING'),title,html);
+function results() {
+  cam?.stream?.getVideoTracks().forEach((track) => (track.enabled = false));
+  firing = false;
+  finished = true;
+  wind(0);
+  lastWind = -1;
+  show("summary");
+  keepAwake?.release();
+  const p = r.players[seat],
+    other = r.players[1 - seat],
+    duel = !!other;
+  const title = duel
+    ? p.score === other.score
+      ? "Draw"
+      : p.score > other.score
+        ? "Victory"
+        : "Defeat"
+    : "Drill complete";
+  const accuracy = p.shots ? Math.round((100 * p.hits) / p.shots) : 0;
+  const tally = duel ? p.score + " : " + other.score : p.score;
+  const stats = [
+    ["" + tally, duel ? "SCORE" : "HITS"],
+    [accuracy + "%", "ACCURACY"],
+    [duel ? p.blocks : p.shots, duel ? "BLOCKS" : "SHOTS"],
+  ];
+  let html =
+    '<div class="stats">' +
+    stats
+      .map(
+        ([v, l]) =>
+          "<div><strong>" + v + "</strong><small>" + l + "</small></div>",
+      )
+      .join("") +
+    "</div>";
+  html +=
+    "<details><summary>AWS Cedar · " +
+    (r.audit.allow + r.audit.deny) +
+    " decisions</summary><p>" +
+    engine +
+    " evaluated room access, firing, hits and protection on the match server. " +
+    r.audit.allow +
+    " allowed, " +
+    r.audit.deny +
+    " denied.</p>" +
+    r.audit.recent
+      .map(
+        (a) =>
+          '<div class="line"><span>' +
+          (a.seat === seat ? "YOU" : "RIVAL") +
+          " / " +
+          a.action.toUpperCase() +
+          '</span><b class="' +
+          (a.decision === "deny" ? "denied" : "") +
+          '">' +
+          a.decision.toUpperCase() +
+          "</b></div>",
+      )
+      .join("") +
+    "</details>";
+  html += p.again
+    ? "<p>Waiting for your rival…</p>"
+    : action(
+        "again",
+        other?.again ? "Accept rematch" : duel ? "Rematch" : "Play again",
+        "refresh-cw",
+      );
+  html += '<button class="plain" data-act="back">Main menu</button>';
+  sheet(
+    panel,
+    "ROUND " + r.round + " / " + (duel ? "CAMERA DUEL" : "TRAINING"),
+    title,
+    html,
+  );
 }
-function help(){
- dialog('Field manual','<p><strong>01 &nbsp; Pair up.</strong> Create a duel and share the code. Use two phones in the same clear space. Play only with a consenting friend. Stand still and face each other.</p><p><strong>02 &nbsp; Aim at the torso.</strong> Turn your phone to aim. Hold fire when the reticle turns orange. Tap Aim to zoom. Six hits eliminate a rival. First to three eliminations or the lead at 90 seconds wins.</p><p><strong>03 &nbsp; Time your pulse.</strong> Each whiteout dims visibility. Pulse clears the storm, highlights the torso for 4.7 seconds and blocks incoming hits for 1.25 seconds. Recharges in 14 seconds.</p><p>Desktop &nbsp; Space / fire · E / aim · R / reload · Q / pulse · Esc / menu</p>'+action('dismiss','Understood','shield-check'));
+function help() {
+  dialog(
+    "Field manual",
+    "<p><strong>01 &nbsp; Pair up.</strong> Create a duel and share the code. Use two phones in the same clear space. Play only with a consenting friend. Stand still and face each other.</p><p><strong>02 &nbsp; Aim at the torso.</strong> Turn your phone to aim. Hold fire when the reticle turns orange. Tap Aim to zoom. Six hits eliminate a rival. First to three eliminations or the lead at 90 seconds wins.</p><p><strong>03 &nbsp; Time your pulse.</strong> Each whiteout dims visibility. Pulse clears the storm, highlights the torso for 4.7 seconds and blocks incoming hits for 1.25 seconds. Recharges in 14 seconds.</p><p>Desktop &nbsp; Space / fire · E / aim · R / reload · Q / pulse · Esc / menu</p>" +
+      action("dismiss", "Understood", "shield-check"),
+  );
 }
-function credits(){
- dialog('Team Heisenet','<p><strong>Monish R &nbsp; / &nbsp; Jenin John S</strong></p><p>Whiteout · Winter Hacks 2026<br>Bharat Builds Tour</p><p>Built with AWS Cedar for match permissions, MediaPipe for local body tracking and Three.js for weapon rendering. AI assistance from OpenAI Codex and ImageGen.</p><p><a href="https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project" target="_blank" rel="noopener">Source &amp; credits ↗</a></p>','WHITEOUT / CREDITS');
+function credits() {
+  dialog(
+    "Team Heisenet",
+    '<p><strong>Monish R &nbsp; / &nbsp; Jenin John S</strong></p><p>Whiteout · Winter Hacks 2026<br>Bharat Builds Tour</p><p>Built with AWS Cedar for match permissions, MediaPipe for local body tracking and Three.js for weapon rendering. AI assistance from OpenAI Codex and ImageGen.</p><p><a href="https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project" target="_blank" rel="noopener">Source &amp; credits ↗</a> · <a href="/licenses.txt" target="_blank" rel="noopener">Licenses</a></p>',
+    "WHITEOUT / CREDITS",
+  );
 }
-function gameMenu(){
- dialog('In match','<p>The match clock keeps running.</p>'+action('dismiss','Return','arrow-right')+action('sound',muted?'Enable sound':'Mute sound',muted?'volume-x':'volume-2',false)+action('back','Leave match','log-out',false));
+function gameMenu() {
+  dialog(
+    "In match",
+    "<p>The match clock keeps running.</p>" +
+      action("dismiss", "Return", "arrow-right") +
+      action(
+        "sound",
+        muted ? "Enable sound" : "Mute sound",
+        muted ? "volume-x" : "volume-2",
+        false,
+      ) +
+      action("back", "Leave match", "log-out", false),
+  );
 }
-function toggleSound(){
- muted=!muted;setMuted(muted);
- const btn=document.querySelector('.tools [data-act=sound]');
- btn.setAttribute('aria-label',muted?'Enable audio':'Mute audio');
- btn.innerHTML=icon(muted?'volume-x':'volume-2');refresh();
- if(screen==='playing')gameMenu();
+function toggleSound() {
+  muted = !muted;
+  setMuted(muted);
+  const btn = document.querySelector(".tools [data-act=sound]");
+  btn.setAttribute("aria-label", muted ? "Enable audio" : "Mute audio");
+  btn.innerHTML = icon(muted ? "volume-x" : "volume-2");
+  refresh();
+  if (screen === "playing") gameMenu();
 }
-async function fullscreen(){
- try{
- if(document.fullscreenElement)await document.exitFullscreen();
- else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
- else toast('Use Add to Home Screen for a full-screen view.');
- }catch{toast('Full screen is unavailable in this browser.')}
+async function fullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen)
+      await document.documentElement.requestFullscreen();
+    else toast("Use Add to Home Screen for a full-screen view.");
+  } catch {
+    toast("Full screen is unavailable in this browser.");
+  }
 }
-async function copy(){
- try{await navigator.clipboard.writeText(invite);toast('Invite link copied')}catch{toast('Share code '+r.code)}
+async function copy() {
+  try {
+    await navigator.clipboard.writeText(invite);
+    toast("Invite link copied");
+  } catch {
+    toast("Share code " + r.code);
+  }
 }
-const acts={host:()=>connect({action:'create',mode:'duel'}),join:()=>joinForm(),solo:()=>connect({action:'create',mode:'solo'}),range:()=>connect({action:'create',mode:'range'}),goRange:()=>{home();acts.range()},back:home,camera:()=>prepare(),switch:()=>prepare(!cam.front),ready:()=>{if(r.mode==='range'||modelReady){wake();link.send({action:'ready'})}},again:()=>link?.send({action:'rematch'}),help,credits,copy,dismiss:()=>overlay.hidden=true,exit:gameMenu,sound:toggleSound,fullscreen};
-document.addEventListener('click',e=>{
- const btn=e.target.closest('[data-act]');if(!btn||btn.disabled)return;
- unlock();sound('tap');acts[btn.dataset.act]?.();
+const acts = {
+  host: () => connect({ action: "create", mode: "duel" }),
+  join: () => joinForm(),
+  solo: () => connect({ action: "create", mode: "solo" }),
+  range: () => connect({ action: "create", mode: "range" }),
+  goRange: () => {
+    home();
+    acts.range();
+  },
+  back: home,
+  camera: () => prepare(),
+  switch: () => prepare(!cam.front),
+  ready: () => {
+    if (
+      r.mode === "range" ||
+      (modelReady && Number.isFinite(cam.at) && !cam.failure)
+    ) {
+      wake();
+      link.send({ action: "ready" });
+    }
+  },
+  again: () => link?.send({ action: "rematch" }),
+  help,
+  credits,
+  copy,
+  dismiss: () => (overlay.hidden = true),
+  exit: gameMenu,
+  sound: toggleSound,
+  fullscreen,
+};
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-act]");
+  if (!btn || btn.disabled) return;
+  unlock();
+  sound("tap");
+  acts[btn.dataset.act]?.();
 });
-function canPlay(){
- if(screen!=='playing'||!overlay.hidden||!connected||!online||document.hidden)return false;
- const now=link.now();
- return phase(r,now)==='live'&&r.players[seat].immune<=now;
+function canPlay() {
+  if (
+    screen !== "playing" ||
+    !overlay.hidden ||
+    !connected ||
+    !online ||
+    document.hidden
+  )
+    return false;
+  const now = link.now();
+  return phase(r, now) === "live" && r.players[seat].immune <= now;
 }
-function fire(t){
- if(t<repeatAt||!canPlay())return;
- const p=r.players[seat],now=link.now();
- if(now<p.reloadAt||!loaded(p,now)||now<p.next-18)return;
- if(cam&&(field.targets.length>1||cam.failure))return;
- if(!link.send({action:'fire',hit:field.lock&&(!cam||cam.fresh(t))}))return;
- field.sent=t;field.recoil=Math.min(1.6,field.recoil+1);
- repeatAt=t+142;sound('shot');
+function fire(t) {
+  if (t < repeatAt || !canPlay()) return;
+  const p = r.players[seat],
+    now = link.now();
+  if (now < p.reloadAt || !loaded(p, now) || now < p.next - 18) return;
+  if (cam && (field.targets.length > 1 || cam.failure)) return;
+  if (!link.send({ action: "fire", hit: field.lock && (!cam || cam.fresh(t)) }))
+    return;
+  field.sent = t;
+  field.recoil = Math.min(1.6, field.recoil + 1);
+  repeatAt = t + 142;
+  sound("shot");
 }
-function press(id){
- if(!canPlay())return;
- unlock();
- if(id==='fire'){firing=true;fire(performance.now())}
- if(id==='ads')field.aim=!field.aim;
- if(id==='reload'||id==='pulse')link.send({action:id});
+function press(id) {
+  if (!canPlay()) return;
+  unlock();
+  if (id === "fire") {
+    firing = true;
+    fire(performance.now());
+  }
+  if (id === "ads") field.aim = !field.aim;
+  if (id === "reload" || id === "pulse") link.send({ action: id });
 }
-for(const id of ['fire','ads','reload','pulse']){
- const el=$(id);
- el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);press(id)});
- if(id==='fire')for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,()=>firing=false);
+for (const id of ["fire", "ads", "reload", "pulse"]) {
+  const el = $(id);
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    press(id);
+  });
+  if (id === "fire")
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+      el.addEventListener(type, () => (firing = false));
 }
-function point(e){
- if(r?.mode!=='range'||e.target.closest('button'))return;
- field.pointer={x:e.clientX/app.clientWidth,y:e.clientY/app.clientHeight};
+function point(e) {
+  if (r?.mode !== "range" || e.target.closest("button")) return;
+  field.pointer = {
+    x: e.clientX / app.clientWidth,
+    y: e.clientY / app.clientHeight,
+  };
 }
-hud.addEventListener('pointermove',point);
-hud.addEventListener('pointerdown',e=>{
- if(e.target.closest('button')||r?.mode!=='range')return;
- point(e);hud.setPointerCapture(e.pointerId);firing=true;tapPending=true;
+hud.addEventListener("pointermove", point);
+hud.addEventListener("pointerdown", (e) => {
+  if (e.target.closest("button") || r?.mode !== "range") return;
+  point(e);
+  hud.setPointerCapture(e.pointerId);
+  firing = true;
+  tapPending = true;
 });
-for(const type of ['pointerup','pointercancel'])hud.addEventListener(type,e=>{if(!e.target.closest('button'))firing=false});
-document.addEventListener('contextmenu',e=>{if(screen==='playing')e.preventDefault()});
-window.addEventListener('blur',()=>firing=false);
-document.addEventListener('visibilitychange',()=>{firing=false;if(!document.hidden&&screen==='playing'){video.play().catch(()=>{});wake();link.ping()}});
-window.addEventListener('pagehide',()=>{cam?.shutdown();link?.close()});
-window.addEventListener('keydown',e=>{
- if(e.repeat||e.target.tagName==='INPUT')return;
- if(e.code==='Escape'){if(!overlay.hidden)overlay.hidden=true;else if(screen==='playing')gameMenu();else if(screen!=='home')home();return}
- const id={Space:'fire',KeyE:'ads',KeyR:'reload',KeyQ:'pulse'}[e.code];
- if(id&&screen==='playing'){e.preventDefault();press(id)}
+for (const type of ["pointerup", "pointercancel"])
+  hud.addEventListener(type, (e) => {
+    if (!e.target.closest("button")) firing = false;
+  });
+document.addEventListener("contextmenu", (e) => {
+  if (screen === "playing") e.preventDefault();
 });
-window.addEventListener('keyup',e=>{if(e.code==='Space')firing=false});
+window.addEventListener("blur", () => (firing = false));
+document.addEventListener("visibilitychange", () => {
+  firing = false;
+  if (!document.hidden && ["preview", "playing"].includes(screen)) {
+    if (cam) video.play().catch(() => {});
+    wake();
+    link.ping();
+  }
+});
+window.addEventListener("pagehide", () => {
+  cam?.shutdown();
+  link?.close();
+});
+window.addEventListener("keydown", (e) => {
+  if (e.repeat || e.target.tagName === "INPUT") return;
+  if (e.code === "Escape") {
+    if (!overlay.hidden) overlay.hidden = true;
+    else if (screen === "playing") gameMenu();
+    else if (screen !== "home") home();
+    return;
+  }
+  const id = { Space: "fire", KeyE: "ads", KeyR: "reload", KeyQ: "pulse" }[
+    e.code
+  ];
+  if (id && screen === "playing") {
+    e.preventDefault();
+    press(id);
+  }
+});
+window.addEventListener("keyup", (e) => {
+  if (e.code === "Space") firing = false;
+});
 
-function preview(w,h,t){
- const c=context(fx,w,h);
- cam.sample(t);
- const poses=cam.fresh(t)?project(cam.poses,video.videoWidth,video.videoHeight,w,h,1,cam.mirror):[];
- const lock=onTarget(poses,w/2,h/2);
- const info=$('previewStatus');
- info.textContent=cam.failure||(!Number.isFinite(cam.at)?'Starting tracker…':poses.length>1?'Multiple people':lock?'Target locked':poses.length?'Center the torso':'Looking for player');
- info.style.color=lock?'#8df9ce':'#ff8745';
- c.save();c.strokeStyle=lock?'#8df9ce':'white';c.lineWidth=2;c.shadowBlur=5;c.shadowColor='black';
- c.beginPath();c.arc(w/2,h/2,16,0,Math.PI*2);c.stroke();
- c.fillStyle=c.strokeStyle;c.fillRect(w/2-2,h/2-2,4,4);
- if(poses.length===1){
- const {cx,top,bottom,radius}=poses[0];
- c.setLineDash([9,6]);c.strokeRect(cx-radius,top,2*radius,bottom-top);
- }
- c.restore();
+function preview(w, h, t) {
+  const c = context(fx, w, h);
+  cam.sample(t);
+  const poses = cam.fresh(t)
+    ? project(
+        cam.poses,
+        video.videoWidth,
+        video.videoHeight,
+        w,
+        h,
+        1,
+        cam.mirror,
+      )
+    : [];
+  const lock = onTarget(poses, w / 2, h / 2);
+  const info = $("previewStatus");
+  const ready = panel.querySelector("[data-act=ready]");
+  if (ready) ready.disabled = !Number.isFinite(cam.at) || !!cam.failure;
+  if (video.paused) video.play().catch(() => {});
+  info.textContent =
+    cam.failure ||
+    (!Number.isFinite(cam.at)
+      ? "Starting tracker…"
+      : poses.length > 1
+        ? "Multiple people"
+        : lock
+          ? "Target locked"
+          : poses.length
+            ? "Center the torso"
+            : "Looking for player");
+  info.style.color = lock ? "#8df9ce" : "#ff8745";
+  c.save();
+  c.strokeStyle = lock ? "#8df9ce" : "white";
+  c.lineWidth = 2;
+  c.shadowBlur = 5;
+  c.shadowColor = "black";
+  c.beginPath();
+  c.arc(w / 2, h / 2, 16, 0, Math.PI * 2);
+  c.stroke();
+  c.fillStyle = c.strokeStyle;
+  c.fillRect(w / 2 - 2, h / 2 - 2, 4, 4);
+  if (poses.length === 1) {
+    const { cx, top, bottom, radius } = poses[0];
+    c.setLineDash([9, 6]);
+    c.strokeRect(cx - radius, top, 2 * radius, bottom - top);
+  }
+  c.restore();
 }
-function updateHud(now,p){
- const seconds=Math.max(0,Math.ceil((r.end-Math.max(r.start,now))/1000));
- const clock=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
- const other=r.players[1-seat];
- const score='<span>'+p.score+'</span><b>'+clock+'</b><span>'+(other?other.score:'PTS')+'</span>';
- const hp=p.immune>now?0:p.hp,ammo=loaded(p,now);
- const cool=Math.ceil((p.chargedAt-now)/1000),pulse=p.thermalEnd>now?'Active':cool>0?cool+'s':'Pulse';
- const stamp=[score,hp,ammo,pulse,field.aim,link.delay,connected,online,p.reloadAt>now].join('/');
- if(lastHud===stamp)return;lastHud=stamp;
- $('score').innerHTML=score;
- $('health').textContent=other?'+ '+hp:'HIT '+p.hits;
- $('health').style.setProperty('--hp',hp+'%');
- $('ammo').innerHTML=ammo+' <small>/ '+R.clip+'</small>';
- $('ammo').style.color=ammo<=5?'#ff834c':'white';
- $('pulse').querySelector('span').textContent=pulse;
- $('pulse').classList.toggle('on',p.thermalEnd>now);
- $('ads').classList.toggle('on',field.aim);
- $('reload').classList.toggle('on',p.reloadAt>now);
- $('link').querySelector('span').textContent=!connected?'OFFLINE':!online?'WAIT':link.delay+' ms';
+function updateHud(now, p) {
+  const seconds = Math.max(
+    0,
+    Math.ceil((r.end - Math.max(r.start, now)) / 1000),
+  );
+  const clock =
+    Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  const other = r.players[1 - seat];
+  const score =
+    "<span>" +
+    p.score +
+    "</span><b>" +
+    clock +
+    "</b><span>" +
+    (other ? other.score : "PTS") +
+    "</span>";
+  const hp = p.immune > now ? 0 : p.hp,
+    ammo = loaded(p, now);
+  const cool = Math.ceil((p.chargedAt - now) / 1000),
+    pulse = p.thermalEnd > now ? "Active" : cool > 0 ? cool + "s" : "Pulse";
+  const stamp = [
+    score,
+    hp,
+    ammo,
+    pulse,
+    field.aim,
+    link.delay,
+    connected,
+    online,
+    p.reloadAt > now,
+  ].join("/");
+  if (lastHud === stamp) return;
+  lastHud = stamp;
+  $("score").innerHTML = score;
+  $("health").textContent = other ? "+ " + hp : "HIT " + p.hits;
+  $("health").style.setProperty("--hp", hp + "%");
+  $("ammo").innerHTML = ammo + " <small>/ " + R.clip + "</small>";
+  $("ammo").style.color = ammo <= 5 ? "#ff834c" : "white";
+  $("pulse").querySelector("span").textContent = pulse;
+  $("pulse").classList.toggle("on", p.thermalEnd > now);
+  $("ads").classList.toggle("on", field.aim);
+  $("reload").classList.toggle("on", p.reloadAt > now);
+  $("link").querySelector("span").textContent = !connected
+    ? "OFFLINE"
+    : !online
+      ? "WAIT"
+      : link.delay + " ms";
 }
-function frame(t){
- requestAnimationFrame(frame);
- const w=app.clientWidth,h=app.clientHeight,dt=Math.min(70,t-lastTime);
- if(!w||!h||document.hidden)return;
- if(screen==='playing'){
-  const now=link.now(),p=r.players[seat];
-  if(now>=r.end){results();return}
-  const intensity=field.draw({w,h,t,dt,now,r,p,cam,drawWeapon:weaponDraw});
-  if(firing||tapPending)fire(t);tapPending=false;
-  updateHud(now,p);
-  const gust=Math.round(intensity*10);
-  if(lastWind!==gust){wind(.15+gust*.085);lastWind=gust}
- }else if(screen==='preview')preview(w,h,t);
- else {
-  if(dt<32)return;
-  const c=context(fx,w,h);
-  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)snowfall(c,w,h,t,0,true);
- }
- lastTime=t;
+function frame(t) {
+  requestAnimationFrame(frame);
+  const w = app.clientWidth,
+    h = app.clientHeight,
+    dt = Math.min(70, t - lastTime);
+  if (!w || !h || document.hidden) return;
+  if (screen === "playing") {
+    const now = link.now(),
+      p = r.players[seat];
+    if (now >= r.end) {
+      results();
+      return;
+    }
+    const intensity = field.draw({
+      w,
+      h,
+      t,
+      dt,
+      now,
+      r,
+      p,
+      cam,
+      drawWeapon: weaponDraw,
+    });
+    if (firing || tapPending) fire(t);
+    tapPending = false;
+    updateHud(now, p);
+    const gust = Math.round(intensity * 10);
+    if (lastWind !== gust) {
+      wind(0.15 + gust * 0.085);
+      lastWind = gust;
+    }
+  } else if (screen === "preview") preview(w, h, t);
+  else {
+    if (dt < 32) return;
+    const c = context(fx, w, h);
+    if (!matchMedia("(prefers-reduced-motion:reduce)").matches)
+      snowfall(c, w, h, t, 0, true);
+  }
+  lastTime = t;
 }
 refresh();
-const code=location.hash.split('#join=')[1];
-if(validCode(code))joinForm(code);
+const code = location.hash.split("#join=")[1];
+if (validCode(code)) joinForm(code);
 requestAnimationFrame(frame);
