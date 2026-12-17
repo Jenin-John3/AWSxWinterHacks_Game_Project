@@ -1,3 +1,4 @@
+import { paintThermal } from "./thermal.js";
 import { prefs } from "./preferences.js";
 import { project, onTarget } from "./pose.js";
 import { weather, rules as R } from "./rules.js";
@@ -102,12 +103,12 @@ export function sight(c, x, y, lock, kick, ads, confirm, outcome) {
   }
   c.restore();
 }
-function mark(c, p, thermal) {
+function mark(c, p, thermal, masked) {
   const { cx, bx, radius: r, top, bottom } = p;
   c.save();
   c.strokeStyle = thermal ? "#ffc569" : "#ffffffb0";
   c.lineWidth = 1.6;
-  if (thermal) {
+  if (thermal && !masked) {
     const grad = c.createLinearGradient(cx - r, top, cx + r, bottom);
     grad.addColorStop(0, "#ff230099");
     grad.addColorStop(0.5, "#ffcb55cc");
@@ -238,7 +239,7 @@ export class Field {
     const live = now >= r.start && !down && now < r.end;
     let note = "";
     if (cam) {
-      cam.sample(t);
+      cam.sample(t, thermal);
       this.video.style.setProperty("--zoom", zoom);
       this.video.style.filter = thermal
         ? "grayscale(1) contrast(1.4) brightness(.65)"
@@ -255,8 +256,13 @@ export class Field {
           )
         : [];
       this.lock = onTarget(this.targets, x, y);
-      if (this.targets.length === 1) mark(f, this.targets[0], thermal);
-      else
+      if (this.targets.length === 1) {
+        // A new pulse may start just before the next camera frame.
+        // Keep the lock brackets steady until its mask arrives.
+        const useMask = thermal && !!cam.worker && cam.canMask && !prefs.low;
+        if (useMask) paintThermal(f, cam, w, h, zoom, this.targets[0]);
+        mark(f, this.targets[0], thermal, useMask);
+      } else
         note =
           this.targets.length > 1
             ? "MULTIPLE PEOPLE • HOLD FIRE"

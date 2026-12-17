@@ -3,13 +3,27 @@ let detector;
 self.onmessage = async ({ data }) => {
   try {
     if (!data.frame) {
-      detector = await loadDetector();
+      detector = await loadDetector(data.silhouette);
       self.postMessage({ ready: true });
       return;
     }
-    const { frame, time } = data;
-    const { landmarks } = detector.detectForVideo(frame, time);
-    self.postMessage({ landmarks, time });
+    const { frame, time, thermal } = data;
+    // The callback owns its WASM memory. Copy only the small display mask
+    // during an active pulse, never the camera image, out of the callback.
+    detector.detectForVideo(frame, time, ({ landmarks, segmentationMasks }) => {
+      const mask = thermal && landmarks.length === 1 && segmentationMasks?.[0];
+      if (!mask) {
+        self.postMessage({ landmarks, time });
+        return;
+      }
+      const { width, height } = mask;
+      const raw = mask.getAsFloat32Array(),
+        alpha = new Uint8ClampedArray(raw.length);
+      for (let i = 0; i < raw.length; i++) alpha[i] = (raw[i] - 0.18) * 362;
+      self.postMessage({ landmarks, time, mask: { width, height, alpha } }, [
+        alpha.buffer,
+      ]);
+    });
   } catch (e) {
     self.postMessage({ error: String(e) });
   } finally {

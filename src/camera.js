@@ -1,3 +1,4 @@
+import { prefs } from "./preferences.js";
 export class Camera {
   constructor(video) {
     this.video = video;
@@ -5,6 +6,8 @@ export class Camera {
   }
   reset() {
     this.poses = [];
+    this.mask = null;
+    this.layer = null;
     this.at = -Infinity;
     this.received = -Infinity;
     this.busy = false;
@@ -80,14 +83,15 @@ export class Camera {
             if (data.error) reject(Error(data.error));
             if (data.ready) resolve();
           };
-          worker.postMessage({});
+          this.canMask = !prefs.low;
+          worker.postMessage({ silhouette: this.canMask });
         });
         this.worker.onmessage = ({ data }) => {
           if (data.error) {
             this.fallback().catch(() => {});
             return;
           }
-          this.receive(data.landmarks, data.time);
+          this.receive(data.landmarks, data.time, data.mask);
         };
         this.worker.onerror = () => this.fallback().catch(() => {});
         return;
@@ -113,7 +117,8 @@ export class Camera {
       throw Error(this.failure);
     }
   }
-  receive(poses, time) {
+  receive(poses, time, mask) {
+    this.mask = mask;
     this.poses = poses;
     this.at = time;
     this.received = performance.now();
@@ -129,7 +134,7 @@ export class Camera {
       this.stream?.getVideoTracks()[0]?.readyState === "live"
     );
   }
-  async sample(now) {
+  async sample(now, thermal = false) {
     const v = this.video;
     if (
       this.stopped ||
@@ -154,7 +159,10 @@ export class Camera {
           frame.close();
           return;
         }
-        this.worker.postMessage({ frame, time: now }, [frame]);
+        this.worker.postMessage(
+          { frame, time: now, thermal: thermal && this.canMask && !prefs.low },
+          [frame],
+        );
       } else if (this.detector) {
         this.receive(this.detector.detectForVideo(v, now).landmarks, now);
       } else this.busy = false;
