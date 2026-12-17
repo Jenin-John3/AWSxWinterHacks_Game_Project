@@ -1,15 +1,17 @@
 export const rules = Object.freeze({
-  countdown: 3000,
-  clip: 6,
-  cycle: 390,
-  reload: 1550,
-  shield: 1900,
-  charge: 8500,
-  goal: 10,
-  immunity: 900,
-  duel: 60000,
+  countdown: 3200,
+  clip: 24,
+  cycle: 100,
+  reload: 1730,
+  shield: 1250,
+  thermal: 4700,
+  charge: 14000,
+  goal: 3,
+  damage: 17,
+  respawn: 3000,
+  duel: 90000,
   solo: 30000,
-  range: 30000,
+  range: 45000,
 });
 export const modes = ["duel", "solo", "range"];
 export const loaded = (p, now) =>
@@ -22,3 +24,12 @@ export const phase = (r, now) =>
       : now < r.end
         ? "live"
         : "end";
+// Shared by both clients. The first front blows in ten seconds after the bell.
+export function weather(elapsed) {
+  const t = Math.max(0, elapsed) % 18000;
+  return {
+    intensity: Math.max(0, Math.min(1, (t - 10000) / 1600, (17000 - t) / 1600)),
+    warning: t >= 7000 && t < 10000,
+    seconds: Math.ceil((10000 - t) / 1000),
+  };
+}

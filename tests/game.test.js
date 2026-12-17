@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { act, authorize, room, engine } from "../server/game.js";
-import { rules as R, phase } from "../src/rules.js";
+import { rules as R, phase, weather } from "../src/rules.js";
 
 function duel() {
   const r = room("ABC123", "duel");
@@ -20,28 +20,41 @@ test(engine + " checks membership, capacity, phase and action scope", () => {
   assert.equal(authorize(r, 0, "unlisted", r.start), false);
   assert.equal(r.players[0].score, 0);
 });
-test("defense, grace, cooldown, ammo and reload run on server time", () => {
+test("thermal pulse blocks the opening volley and cannot be spammed", () => {
   const r = duel(),
     t = r.start;
-  act(r, 1, "shield", t);
+  act(r, 1, "pulse", t);
   assert.equal(act(r, 0, "fire", t, true).hit, "block");
   assert.equal(r.players[1].blocks, 1);
-  assert.equal(act(r, 1, "shield", t + 1), null);
+  assert.equal(act(r, 1, "pulse", t + 1), null);
   assert.equal(act(r, 0, "fire", t + 1, true), null);
   assert.equal(act(r, 0, "fire", t + 2000, true).hit, "tag");
-  assert.equal(act(r, 0, "fire", t + 2500, true).hit, "grace");
-  for (let i = 0; i < 3; i++)
-    assert.equal(act(r, 0, "fire", t + 3000 + 500 * i, false).hit, "miss");
-  assert.equal(act(r, 0, "fire", t + 4500, true), null);
-  assert.equal(act(r, 0, "fire", t + 4000 + R.reload, true).hit, "tag");
+  assert.equal(r.players[1].hp, 83);
+  assert.equal(r.players[1].thermalEnd, t + R.thermal);
+});
+test("automatic and tactical reloads use referee time", () => {
+  const r = duel(),
+    t = r.start;
+  for (let i = 0; i < R.clip; i++)
+    assert.equal(act(r, 0, "fire", t + 150 * i, false).hit, "miss");
+  const next = r.players[0].reloadAt;
+  assert.equal(act(r, 0, "fire", next - 1, true), null);
+  assert.equal(act(r, 0, "fire", next, true).hit, "tag");
   assert.equal(r.players[0].ammo, R.clip - 1);
-  assert.equal(r.players[0].score, 2);
+  assert.ok(act(r, 0, "reload", next + 1));
+  assert.equal(act(r, 0, "reload", next + 2), null);
   assert.ok(r.audit.deny > 0);
 });
-test("first to ten ends duel, both players must opt into rematch", () => {
+test("respawn protects both sides, first to three wins, both must opt into rematch", () => {
   const r = duel();
   let t = r.start;
-  for (let i = 0; i < R.goal; i++, t += 2000) act(r, 0, "fire", t, true);
+  for (let i = 0; i < R.goal; i++) {
+    for (let j = 0; j < 6; j++, t += 150) act(r, 0, "fire", t, true);
+    assert.equal(r.players[0].score, i + 1);
+    assert.equal(act(r, 1, "fire", t, true), null);
+    if (i < 2) assert.equal(act(r, 0, "fire", t, true).hit, "grace");
+    t += R.respawn;
+  }
   assert.equal(phase(r, t), "end");
   assert.equal(act(r, 1, "fire", t, true), null);
   act(r, 0, "rematch", t);
@@ -55,6 +68,11 @@ test("solo has a deadline and cannot be joined", () => {
   const r = room("TEST01", "solo");
   assert.equal(act(r, 1, "join", 1), null);
   act(r, 0, "ready", 2);
-  assert.equal(act(r, 0, "shield", r.start), null);
   assert.equal(act(r, 0, "fire", r.end, true), null);
+});
+test("storm gives warning, covers the arena and clears", () => {
+  assert.equal(weather(8200).warning, true);
+  assert.equal(weather(12000).intensity, 1);
+  assert.equal(weather(17800).intensity, 0);
+  assert.deepEqual(weather(12000), weather(30000));
 });

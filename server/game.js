@@ -16,6 +16,9 @@ const fresh = () => ({
   shieldEnd: 0,
   chargedAt: 0,
   immune: 0,
+  hp: 100,
+  thermalEnd: 0,
+  hits: 0,
   shots: 0,
   score: 0,
   blocks: 0,
@@ -51,6 +54,7 @@ export function authorize(r, seat, action, now, context = {}) {
         attrs: p
           ? {
               member: true,
+              active: p.immune <= now,
               loaded: loaded(p, now) > 0 && p.reloadAt <= now,
               cycled: p.next <= now,
               partial: loaded(p, now) < R.clip,
@@ -96,9 +100,7 @@ function start(r, now) {
 export function act(r, seat, action, now, onTarget = false) {
   // Never forward a client action directly to the scoring policy.
   if (
-    !["join", "ready", "fire", "reload", "shield", "rematch"].includes(
-      action,
-    ) ||
+    !["join", "ready", "fire", "reload", "pulse", "rematch"].includes(action) ||
     !authorize(r, seat, action, now)
   )
     return null;
@@ -123,7 +125,8 @@ export function act(r, seat, action, now, onTarget = false) {
       start(r, now);
     }
   }
-  if (action === "shield") {
+  if (action === "pulse") {
+    p.thermalEnd = now + R.thermal;
     p.shieldEnd = now + R.shield;
     p.chargedAt = now + R.charge;
   }
@@ -142,9 +145,26 @@ export function act(r, seat, action, now, onTarget = false) {
         protected: shielded || grace,
       })
     ) {
-      p.score++;
+      p.hits++;
       event.hit = "tag";
-      if (other) other.immune = now + R.immunity;
+      if (!other) p.score++;
+      else {
+        event.damage = Math.min(R.damage, other.hp);
+        other.hp -= event.damage;
+        if (other.hp === 0) {
+          p.score++;
+          event.hit = "down";
+          Object.assign(other, {
+            immune: now + R.respawn,
+            hp: 100,
+            ammo: R.clip,
+            reloadAt: 0,
+            shieldEnd: 0,
+            thermalEnd: 0,
+            chargedAt: 0,
+          });
+        }
+      }
       if (other && p.score >= R.goal) r.end = now;
     } else if (onTarget && shielded) {
       other.blocks++;
