@@ -1,0 +1,27 @@
+{
+  "name": "Whiteout by Heisenet",
+  "short_name": "Whiteout",
+  "description": "A winter FPS for phones with public snowfield matches and private camera duels.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "orientation": "portrait",
+  "display": "standalone",
+  "background_color": "#08141c",
+  "theme_color": "#08141c",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

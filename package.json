@@ -16,6 +16,8 @@
     "prebuild": "node scripts/setup.js",
     "predev": "node scripts/setup.js",
     "phone": "node scripts/phone.js",
+    "brand": "node scripts/brand.js",
+    "test:offline": "node scripts/offline-test.js",
     "test:arena": "node scripts/arena-test.js",
     "test:duel": "node scripts/duel-test.js"
   },

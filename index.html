@@ -12,6 +12,80 @@
       content="Play Whiteout, a free portrait shooter by Team Heisenet. Join the global Spiti Relay arena without a camera or start a private camera duel with a friend."
     />
     <title>Whiteout – Mobile Winter FPS &amp; Camera Duel | Heisenet</title>
+    <link
+      rel="canonical"
+      href="https://whiteout-heisenet.campusdrop-fft26.workers.dev/"
+    />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="author" content="Team Heisenet — Monish R and Jenin John S" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta property="og:title" content="Whiteout | Heisenet" />
+    <meta property="og:site_name" content="Heisenet Whiteout" />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:url"
+      content="https://whiteout-heisenet.campusdrop-fft26.workers.dev/"
+    />
+    <meta
+      property="og:description"
+      content="Fight through a Spiti Valley whiteout. Drop into a global arena or challenge a friend to a two-phone camera duel."
+    />
+    <meta
+      property="og:image"
+      content="https://whiteout-heisenet.campusdrop-fft26.workers.dev/share.jpg"
+    />
+    <meta
+      property="og:image:alt"
+      content="Whiteout by Heisenet. A winter operator in front of a Himalayan sunset."
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Whiteout",
+        "alternateName": "Heisenet Whiteout",
+        "description": "A free mobile first-person shooter with a global winter arena and private two-phone camera duels.",
+        "url": "https://whiteout-heisenet.campusdrop-fft26.workers.dev/",
+        "image": "https://whiteout-heisenet.campusdrop-fft26.workers.dev/share.jpg",
+        "inLanguage": "en",
+        "gamePlatform": "Web browser",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Android, iOS, Windows, macOS, Linux",
+        "genre": ["First-person shooter", "Augmented reality"],
+        "playMode": [
+          "https://schema.org/MultiPlayer",
+          "https://schema.org/SinglePlayer"
+        ],
+        "author": {
+          "@type": "Organization",
+          "name": "Team Heisenet",
+          "member": [
+            {
+              "@type": "Person",
+              "name": "Monish R"
+            },
+            {
+              "@type": "Person",
+              "name": "Jenin John S"
+            }
+          ]
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "INR"
+        }
+      }
+    </script>
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="preload" href="/whiteout.webp" as="image" />
     <link rel="stylesheet" href="/src/style.css" />
@@ -58,7 +132,9 @@
           <div class="playRow">
             <button class="action primary" data-act="arena">
               <i data-lucide="globe"></i>
-              <span>Global arena<small>Quick play · No camera</small></span>
+              <span id="arenaLabel"
+                >Global arena<small>Quick play · No camera</small></span
+              >
               <i data-lucide="chevrons-right"></i>
             </button>
             <button data-act="loadout" aria-label="Choose arena weapon">
@@ -86,9 +162,9 @@
       <footer id="footer">
         <button data-act="credits">
           TEAM HEISENET <span>/</span> WINTER HACKS 2026</button
-        ><button data-act="help">
+        ><a href="/how-to-play/">
           <i data-lucide="book-open"></i> Field manual
-        </button>
+        </a>
       </footer>
       <section id="arena" aria-label="Spiti Relay" hidden>
         <canvas id="land"></canvas>
@@ -163,6 +239,10 @@
       <h2>Turn your phone</h2>
       <p>Whiteout plays in portrait.</p>
     </div>
+    <noscript
+      >Whiteout requires JavaScript for gameplay.
+      <a href="/how-to-play/">Read the Whiteout field manual</a>.</noscript
+    >
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

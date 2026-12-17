@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /arena/
+Disallow: /match
+Disallow: /health
+Sitemap: https://whiteout-heisenet.campusdrop-fft26.workers.dev/sitemap.xml
+

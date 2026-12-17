@@ -17,6 +17,7 @@ const types = {
   ".mjs": "text/javascript",
   ".webp": "image/webp",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".wasm": "application/wasm",
   ".glb": "model/gltf-binary",
@@ -80,7 +81,7 @@ export function createGameServer({ grace = 25000 } = {}) {
       res.setHeader("Content-Type", "application/json");
       return res.end(JSON.stringify({ game: "Whiteout", engine }));
     }
-    const file = assets.get(path === "/" ? "/index.html" : path);
+    const file = assets.get(path.endsWith("/") ? path + "index.html" : path);
     if (!file || !["HEAD", "GET"].includes(req.method)) {
       res.writeHead(404);
       return res.end();

@@ -233,11 +233,18 @@ function loadout() {
     "Loadout",
     "<p>Choose your weapon for the global arena. Camera duels use the same Kestrel for both players.</p>" +
       rows +
-      action("arena", "Global arena", "globe"),
+      action(
+        "arena",
+        navigator.onLine ? "Global arena" : "Local arena",
+        "globe",
+      ) +
+      (navigator.onLine
+        ? '<button class="plain" data-act="practice">Practise offline with bots</button>'
+        : ""),
     "SPITI RELAY / ARMOURY",
   );
 }
-async function playArena() {
+async function playArena(offline = false) {
   show("deploy");
   const key = ++launch;
   sheet(
@@ -262,6 +269,7 @@ async function playArena() {
       scene,
       weapon,
       gun,
+      offline,
       toast,
       paused: () => !overlay.hidden || rotated(),
     });
@@ -301,6 +309,10 @@ function joinForm(code = "") {
   if (!code) $("code").focus();
 }
 function connect(command) {
+  if (!navigator.onLine)
+    return toast(
+      "Connect to the internet to use this mode. Local arena is available offline.",
+    );
   show("connect");
   sheet(
     panel,
@@ -584,6 +596,29 @@ function results() {
     html,
   );
 }
+function updateConnection() {
+  $("arenaLabel").innerHTML = navigator.onLine
+    ? "Global arena<small>Quick play · No camera</small>"
+    : "Local arena<small>Offline · Bot practice</small>";
+  for (const k of ["host", "join", "range", "solo"]) {
+    const b = menu.querySelector('[data-act="' + k + '"]');
+    b.disabled = !navigator.onLine;
+  }
+}
+for (const e of ["online", "offline"])
+  window.addEventListener(e, updateConnection);
+updateConnection();
+if (
+  import.meta.env.PROD &&
+  "serviceWorker" in navigator &&
+  window.isSecureContext
+) {
+  window.addEventListener("load", () =>
+    navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .catch(() => {}),
+  );
+}
 function help() {
   dialog(
     "Field manual",
@@ -646,7 +681,8 @@ async function copy() {
   }
 }
 const acts = {
-  arena: playArena,
+  arena: () => playArena(!navigator.onLine),
+  practice: () => playArena(true),
   loadout,
   ...Object.fromEntries(
     GUNS.map((_, i) => [

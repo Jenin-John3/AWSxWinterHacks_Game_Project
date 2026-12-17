@@ -1,3 +1,26 @@
+#footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  color: #e8eff2;
+  font: 700 12px var(--body);
+  text-decoration: none;
+}
+#footer a:hover {
+  color: var(--orange);
+}
+#footer a svg {
+  display: none;
+}
+noscript {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-content: center;
+  background: var(--ink);
+  padding: 24px;
+}
 body::before {
   content: "";
   position: fixed;
