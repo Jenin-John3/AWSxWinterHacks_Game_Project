@@ -5,7 +5,7 @@ import { chromium } from "@playwright/test";
 import { createGameServer } from "../server/index.js";
 import { readFileSync, mkdirSync } from "node:fs";
 import { once } from "node:events";
-import { spawn } from "node:child_process";
+import { verifyGame } from "./release.js";
 import assert from "node:assert/strict";
 
 const host = "127.0.0.1";
@@ -42,17 +42,6 @@ async function compile(backend) {
   }
   assert.equal(read("robots.txt").includes(site + "/sitemap.xml"), !!backend);
   if (backend) assert.ok(read("sitemap.xml").includes(site + "/how-to-play/"));
-}
-
-async function scenario(id, env) {
-  const child = spawn(process.execPath, ["scripts/" + id + "-test.js"], {
-    env: { ...process.env, ...env },
-    stdio: "inherit",
-    windowsHide: true,
-    timeout: 140000,
-  });
-  const [status] = await once(child, "exit");
-  assert.equal(status, 0, id + " split deployment scenario failed");
 }
 
 await compile("");
@@ -98,11 +87,7 @@ try {
   await compile(backend);
   assert.notEqual(backend, client);
   console.log("Web and room servers are separate.", client, backend);
-  for (const id of ["duel", "arena", "reconnect", "offline"])
-    await scenario(id, {
-      WHITEOUT_URL: client + "/",
-      WHITEOUT_MATCH_URL: backend,
-    });
+  await verifyGame(client, backend, site);
 } finally {
   svc.close();
   await web.close();

@@ -72,4 +72,4 @@ Only the two **public HTTPS addresses** need to pass between teammates. A game U
 | Vercel and AWS | [vercel.json](../vercel.json), [site.js](../scripts/site.js), [lightsail.js](../scripts/lightsail.js) |
 | Submission and credits | [Write-up](submission.md), [audio](audio.md) |
 
-Before publishing, test the production address on two real phones. Refresh the video QR code and the submission link after the final host is chosen.
+Before publishing, [verify the release and generate a QR](hosting.md#6-verify-before-sharing-a-link) with `npm run verify:release -- <https://game> <https://matches>`, then test the production address on two real phones. Refresh the video QR code and the submission link after the final host is chosen.
