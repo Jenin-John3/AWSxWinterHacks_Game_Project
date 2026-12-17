@@ -1,6 +1,8 @@
 import "./hud.css";
 import { GUNS } from "./arena/map.js";
 import "./portrait.css";
+import "./landscape.css";
+import { cleanName } from "./identity.js";
 import { prefs, remember, buzz } from "./preferences.js";
 import {
   createIcons,
@@ -123,7 +125,8 @@ function toast(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("toast").hidden = true), 3400);
 }
-let arena,
+let ground,
+  arena,
   launch = 0,
   gun = 0;
 try {
@@ -183,6 +186,8 @@ async function wake() {
 }
 function home() {
   launch++;
+  ground?.stop();
+  ground = null;
   arena?.stop();
   arena = null;
   if ($("weapon").parentNode !== world)
@@ -279,7 +284,7 @@ async function playArena(offline = false) {
       gun,
       offline,
       toast,
-      paused: () => !overlay.hidden || rotated(),
+      paused: () => !overlay.hidden,
     });
   } catch (e) {
     if (key !== launch) return;
@@ -293,7 +298,6 @@ async function playArena(offline = false) {
     );
   }
 }
-const rotated = () => getComputedStyle($("rotate")).display !== "none";
 function joinForm(code = "") {
   show("join");
   sheet(
@@ -331,6 +335,8 @@ function connect(command) {
   );
   loadWeapon();
   if (command.mode === "range") preloadRange();
+  if (prefs.name) command.name = prefs.name;
+  if (command.mode === "duel" && prefs.size > 2) command.size = prefs.size;
   link = new Link(
     command,
     packet,
@@ -393,6 +399,11 @@ function packet(m) {
   const e = m.event;
   if (e && e.action === "fire") {
     const t = performance.now();
+    if (e.hit === "down") {
+      field.killAt = t;
+      field.killText =
+        r.players[e.seat].name + "  ›  " + r.players[e.target].name;
+    }
     if (e.seat === seat) {
       if (["tag", "down", "block"].includes(e.hit)) {
         field.impact = t;
@@ -400,7 +411,7 @@ function packet(m) {
         field.damage = e.damage;
         sound(e.hit === "down" ? "down" : "hit");
       }
-    } else if (["tag", "down"].includes(e.hit)) {
+    } else if (e.target === seat && ["tag", "down"].includes(e.hit)) {
       field.hurt = t;
       sound("incoming");
       buzz("hurt");
@@ -426,7 +437,7 @@ function lobby() {
     host = duel && !seat;
   invite = location.origin + location.pathname + "#join=" + r.code;
   let html = "";
-  if (host && r.players.length < 2) {
+  if (host && r.players.length < r.capacity) {
     html =
       '<div class="invite"><div><div class="code">' +
       r.code +
@@ -438,8 +449,20 @@ function lobby() {
       '<div class="line"><span>ROOM ' +
       r.code +
       "</span><b>" +
-      (r.players[1 - seat]?.ready ? "RIVAL READY" : "2 / 2 CONNECTED") +
+      (r.players.length + " / " + r.capacity + " JOINED") +
       "</b></div>";
+  if (duel)
+    html +=
+      "<p>" +
+      r.players
+        .map(
+          (q, i) =>
+            q.name + (i === seat ? " (you)" : "") + (q.ready ? " ✓" : ""),
+        )
+        .join(" · ") +
+      " / " +
+      r.capacity +
+      " seats</p>";
   if (range) {
     html +=
       "<p>Hit moving plates for 45 seconds. Tap a target or use your mouse. Press <strong>R</strong> to reload and <strong>Q</strong> to clear a whiteout.</p>" +
@@ -476,7 +499,7 @@ async function prepare(front = false) {
   if (!r) return;
   cam?.shutdown();
   modelReady = false;
-  const local = (cam = new Camera(video));
+  const local = (cam = new Camera(video, Math.max(2, r.capacity - 1)));
   show("loading");
   sheet(
     panel,
@@ -511,14 +534,16 @@ async function prepare(front = false) {
 }
 function updatePreview() {
   const p = r.players[seat],
-    waiting = r.mode === "duel" && !r.players[1 - seat];
+    waiting = r.players.length < r.capacity;
   panel.innerHTML =
     '<section class="sheet"><div class="label" id="previewStatus">Tracking</div><p>' +
     (waiting
       ? "Share code <strong>" + r.code + "</strong> with your friend."
       : p.ready
-        ? "Waiting for your rival to get ready."
-        : "Frame your partner’s shoulders and waist.") +
+        ? "Waiting for everyone to get ready."
+        : r.capacity > 2
+          ? "Tap each vest during play to match its name."
+          : "Frame your partner’s shoulders and waist.") +
     "</p>" +
     (p.ready ? "" : action("ready", "Ready", "crosshair")) +
     '<div class="extras">' +
@@ -555,7 +580,9 @@ function results() {
   show("summary");
   keepAwake?.release();
   const p = r.players[seat],
-    other = r.players[1 - seat],
+    other = r.players
+      .filter((_, i) => i !== seat)
+      .sort((a, b) => b.score - a.score)[0],
     duel = !!other;
   const title = duel
     ? p.score === other.score
@@ -565,13 +592,27 @@ function results() {
         : "Defeat"
     : "Drill complete";
   const accuracy = p.shots ? Math.round((100 * p.hits) / p.shots) : 0;
-  const tally = duel ? p.score + " : " + other.score : p.score;
+  const tally =
+    r.capacity > 2 ? p.score : duel ? p.score + " : " + other.score : p.score;
   const stats = [
     ["" + tally, duel ? "SCORE" : "HITS"],
     [accuracy + "%", "ACCURACY"],
     [duel ? p.blocks : p.shots, duel ? "BLOCKS" : "SHOTS"],
   ];
+  const out =
+    duel && p.killer != null && p.immune > r.end
+      ? "<p>" + p.name + " · Eliminated by " + r.players[p.killer].name + "</p>"
+      : "";
   let html =
+    out +
+    (duel
+      ? "<p>" +
+        [...r.players]
+          .sort((a, b) => b.score - a.score)
+          .map((q) => q.name + " " + q.score)
+          .join(" · ") +
+        "</p>"
+      : "") +
     '<div class="stats">' +
     stats
       .map(
@@ -595,7 +636,7 @@ function results() {
       .map(
         (a) =>
           '<div class="line"><span>' +
-          (a.seat === seat ? "YOU" : "RIVAL") +
+          (a.seat === seat ? "YOU" : (r.players[a.seat]?.name ?? "GUEST")) +
           " / " +
           a.action.toUpperCase() +
           '</span><b class="' +
@@ -628,6 +669,7 @@ function updateConnection() {
   $("arenaLabel").innerHTML = onlinePlay()
     ? "Global arena<small>Quick play · No camera</small>"
     : "Local arena<small>Offline · Bot practice</small>";
+  $("royalePlay").hidden = !onlinePlay();
   for (const k of ["host", "join", "range", "solo"]) {
     const b = menu.querySelector('[data-act="' + k + '"]');
     b.disabled = !onlinePlay();
@@ -650,7 +692,7 @@ if (
 function help() {
   dialog(
     "Field manual",
-    "<p><strong>Global arena.</strong> Move with the stick and swipe to look. Hold fire and drag to aim. Reach 12 eliminations or lead at the bell. Bots fill empty slots. Pulse reveals rivals on radar. Stay close to the orange relay to recharge faster.</p><p><strong>01 &nbsp; Pair up.</strong> Create a duel and share the code. Use two phones in the same clear space. Play only with a consenting friend. Stand still and face each other.</p><p><strong>02 &nbsp; Aim at the torso.</strong> Turn your phone to aim. Hold fire when the reticle turns orange. Tap Aim to zoom. Six hits eliminate a rival. First to three eliminations or the lead at 90 seconds wins.</p><p><strong>03 &nbsp; Time your pulse.</strong> Each whiteout dims visibility. Pulse clears the storm, highlights the torso for 4.7 seconds and blocks incoming hits for 1.25 seconds. Recharges in 14 seconds.</p><p>Desktop &nbsp; WASD / move · Arrows / look · Space / fire · E / aim · R / reload · Q / pulse · Esc / menu</p>" +
+    "<p><strong>AR Royale.</strong> Host or join a private room with up to 50 phones. Choose a team if enabled. Allow camera and approximate position sharing. Stay still, turn or swipe to aim at named virtual opponents and hold Fire. Tap the map to see everyone and select a player. Dots are approximate. The camera never identifies people in this mode. Last player or team alive wins.</p><p><strong>Global arena.</strong> Move with the stick and swipe to look. Hold fire and drag to aim. Reach 12 eliminations or lead at the bell. Bots fill empty slots. Pulse reveals rivals on radar. Stay close to the orange relay to recharge faster.</p><p><strong>01 &nbsp; Pair up.</strong> Create a duel and share the code. Use 2–4 phones with consenting friends in a clear private space. Choose the room size under Player ID. Stand still and face each other. With three or four players, tap each vest to set its name before firing.</p><p><strong>02 &nbsp; Aim at the torso.</strong> Turn your phone to aim. Hold fire when the reticle turns orange. Tap Aim to zoom. Six hits eliminate a rival. First to three eliminations or the lead at 90 seconds wins.</p><p><strong>03 &nbsp; Time your pulse.</strong> Each whiteout dims visibility. Pulse clears the storm, highlights the torso for 4.7 seconds and blocks incoming hits for 1.25 seconds. Recharges in 14 seconds.</p><p>Desktop &nbsp; WASD / move · Arrows / look · Space / fire · E / aim · R / reload · Q / pulse · Esc / menu</p>" +
       action("dismiss", "Understood", "shield-check"),
   );
 }
@@ -694,7 +736,8 @@ function settings() {
   const active = screen === "playing" || arena;
   dialog(
     "Settings",
-    '<label class="setting">Arena sensitivity<select data-pref="sensitivity">' +
+    (active ? "" : profileForm()) +
+      '<label class="setting">Arena sensitivity<select data-pref="sensitivity">' +
       sens +
       "</select></label>" +
       rows +
@@ -760,7 +803,7 @@ async function fullscreen() {
       await document.documentElement.requestFullscreen();
       if (matchMedia("(pointer:coarse)").matches) {
         try {
-          await window.screen.orientation?.lock?.("portrait");
+          await window.screen.orientation?.lock?.("landscape");
         } catch {}
       }
     } else toast("Use Add to Home Screen for a full-screen view.");
@@ -776,7 +819,61 @@ async function copy() {
     toast("Share code " + r.code);
   }
 }
+async function playGround(invite = "") {
+  if (!onlinePlay()) return toast("AR Royale requires a match connection.");
+  const key = ++launch;
+  show("ground");
+  try {
+    const { royale } = await import("./royale.js");
+    if (launch !== key) return;
+    ground = royale({ invite, home, loadWeapon, wake, profileLabel });
+  } catch (e) {
+    if (key === launch) {
+      console.warn(e);
+      home();
+      toast("Unable to load AR Royale. Check your connection.");
+    }
+  }
+}
+function profileForm() {
+  return (
+    '<label class="setting">Username<input id="alias" maxlength="12" placeholder="Auto" value="' +
+    prefs.name +
+    '"></label><label class="setting">Camera duel size<select id="party">' +
+    [2, 3, 4]
+      .map(
+        (n) =>
+          "<option " +
+          (prefs.size === n ? "selected" : "") +
+          ' value="' +
+          n +
+          '">' +
+          n +
+          " players</option>",
+      )
+      .join("") +
+    "</select></label><p>Use a nickname. Other players can see it. Each player needs a phone. Stay still with friends in a clear private space.</p>"
+  );
+}
+function profileLabel() {
+  $("profileName").textContent = (prefs.name || "Player") + " · ID";
+}
+profileLabel();
+overlay.addEventListener("input", (e) => {
+  if (e.target.id === "alias") prefs.name = cleanName(e.target.value);
+  else if (e.target.id === "party") prefs.size = Number(e.target.value);
+  else return;
+  remember();
+  profileLabel();
+});
 const acts = {
+  profile: () =>
+    dialog(
+      "Player",
+      profileForm() + action("dismiss", "Save", "check"),
+      "WHITEOUT / ID",
+    ),
+  royale: () => playGround(),
   arena: () => playArena(!onlinePlay()),
   practice: () => playArena(true),
   loadout,
@@ -835,8 +932,7 @@ function canPlay() {
     !overlay.hidden ||
     !connected ||
     !online ||
-    document.hidden ||
-    rotated()
+    document.hidden
   )
     return false;
   const now = link.now();
@@ -847,8 +943,15 @@ function fire(t) {
   const p = r.players[seat],
     now = link.now();
   if (now < p.reloadAt || !loaded(p, now) || now < p.next - 18) return;
-  if (cam && (field.targets.length > 1 || cam.failure)) return;
-  if (!link.send({ action: "fire", hit: field.lock && (!cam || cam.fresh(t)) }))
+  if (cam && ((r.capacity <= 2 && field.targets.length > 1) || cam.failure))
+    return;
+  if (
+    !link.send({
+      action: "fire",
+      ...(r.capacity > 2 ? { target: field.target } : {}),
+      hit: field.lock && (!cam || cam.fresh(t)),
+    })
+  )
     return;
   field.sent = t;
   field.recoil = Math.min(1.6, field.recoil + 1);
@@ -886,6 +989,12 @@ function point(e) {
 }
 hud.addEventListener("pointermove", point);
 hud.addEventListener("pointerdown", (e) => {
+  if (r?.capacity > 2 && !e.target.closest("button") && canPlay()) {
+    const box = hud.getBoundingClientRect();
+    field.tracker.assign(e.clientX - box.left, e.clientY - box.top);
+  }
+});
+hud.addEventListener("pointerdown", (e) => {
   if (e.target.closest("button") || r?.mode !== "range") return;
   point(e);
   hud.setPointerCapture(e.pointerId);
@@ -897,7 +1006,7 @@ for (const type of ["pointerup", "pointercancel"])
     if (!e.target.closest("button")) firing = false;
   });
 document.addEventListener("contextmenu", (e) => {
-  if (screen === "playing" || arena) e.preventDefault();
+  if (screen === "playing" || arena || ground) e.preventDefault();
 });
 window.addEventListener("blur", () => (firing = false));
 document.addEventListener("visibilitychange", () => {
@@ -914,13 +1023,14 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.addEventListener("pagehide", () => {
-  if (arena) home();
+  if (arena || ground) home();
   cam?.shutdown();
   link?.close();
 });
 window.addEventListener("keydown", (e) => {
   if (e.repeat || e.target.tagName === "INPUT") return;
   if (e.code === "Escape") {
+    if (ground) return ground.escape();
     if (!overlay.hidden) overlay.hidden = true;
     else if (screen === "playing" || arena) gameMenu();
     else if (screen !== "home") home();
@@ -993,14 +1103,16 @@ function updateHud(now, p) {
   );
   const clock =
     Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-  const other = r.players[1 - seat];
+  const other = r.players
+    .filter((_, i) => i !== seat)
+    .sort((a, b) => b.score - a.score)[0];
   const score =
     "<span>" +
     p.score +
     "</span><b>" +
     clock +
     "</b><span>" +
-    (other ? other.score : "PTS") +
+    (r.capacity > 2 ? "KILLS" : other ? other.score : "PTS") +
     "</span>";
   const hp = p.immune > now ? 0 : p.hp,
     ammo = loaded(p, now);
@@ -1036,10 +1148,11 @@ function updateHud(now, p) {
 }
 function frame(t) {
   requestAnimationFrame(frame);
+  if (document.hidden || screen === "arena" || screen === "ground") return;
   const w = app.clientWidth,
     h = app.clientHeight,
     dt = Math.min(70, t - lastTime);
-  if (!w || !h || document.hidden || screen === "arena") return;
+  if (!w || !h) return;
   if (screen === "playing") {
     const now = link.now(),
       p = r.players[seat];
@@ -1056,6 +1169,7 @@ function frame(t) {
       r,
       p,
       cam,
+      seat,
       drawWeapon: weaponDraw,
     });
     if (firing || tapPending) fire(t);
@@ -1079,4 +1193,7 @@ if (prefs.muted) toggleSound();
 refresh();
 const code = location.hash.split("#join=")[1];
 if (validCode(code) && !practiceOnly) joinForm(code);
+const fieldCode = location.hash.slice(7);
+if (/^#field=[A-HJ-NP-Z2-9]{8}$/.test(location.hash) && onlinePlay())
+  playGround(fieldCode);
 requestAnimationFrame(frame);

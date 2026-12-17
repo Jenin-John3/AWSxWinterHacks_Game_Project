@@ -206,6 +206,8 @@ export async function createScene(canvas) {
       devicePixelRatio,
       prefs.low ? 0.83 : auto,
       1100 / h,
+      1650 / w,
+      Math.sqrt(1450000 / (w * h)),
     );
     if (width !== w || height !== h || scale !== targetScale) {
       width = w;

@@ -192,10 +192,10 @@ a:hover {
   }
   nav {
     margin-inline: -19px;
-    gap: 10px 14px;
+    gap: 10px 8px;
     justify-content: space-between;
-    font-size: 14px;
-    padding: 14px 18px;
+    font-size: clamp(12px, 3.7vw, 14px);
+    padding: 14px 15px;
   }
   figure {
     float: none;

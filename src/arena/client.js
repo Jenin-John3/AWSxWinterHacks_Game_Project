@@ -113,7 +113,7 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
       showBoard = ended = false;
       board.hidden = true;
       steps.clear();
-      display.reset(t, seat);
+      display.reset(t, p.callsign);
       sound("tap");
     }
     if (p.reload > next.now && p.reload !== me.reload)
@@ -132,7 +132,7 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
     Object.assign(me, p, { x: me.x, z: me.z });
     for (const e of next.events) {
       scene.effect(e, next.players, id, t);
-      display.event(e, id, t);
+      display.event(e, id, t, next.players);
       if (e.by === seat) {
         if (e.kind === "pulse") sound("pulse");
         else {
@@ -256,7 +256,7 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
       const a = snap.audit;
       return (
         "<p><strong>" +
-        NAMES[id] +
+        me.callsign +
         " · " +
         weaponStats.name +
         "</strong><br>First to 12 or lead when time runs out. Tap the timer for scores. Pulse clears snow and reveals rivals on radar. Recharge faster inside the orange ring.</p>" +

@@ -100,3 +100,48 @@ test("storm gives warning, covers the arena and clears", () => {
   assert.equal(weather(17800).intensity, 0);
   assert.deepEqual(weather(12000), weather(30000));
 });
+
+test("AR seats uniquely identify opponents and concurrent last hits give one elimination", () => {
+  const r = room("TEST23", "duel", { size: 4, name: "Asha" });
+  for (let i = 1; i < 4; i++)
+    assert.ok(
+      act(r, i, "join", 1, false, undefined, ["", "asha", "Ravi", "Dev"][i]),
+    );
+  assert.equal(r.players[1].name, "asha-2");
+  assert.equal(act(r, 4, "join", 2), null);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(r.start, 0);
+    act(r, i, "ready", 10);
+  }
+  let t = r.start;
+  for (const target of [0, -1, 8, undefined, 1.5]) {
+    assert.equal(act(r, 0, "fire", t, true, target).hit, "miss");
+    t += 150;
+  }
+  assert.ok(act(r, 2, "pulse", t));
+  assert.equal(act(r, 0, "fire", t, true, 2).hit, "block");
+  assert.ok(r.audit.block.shield);
+  t += 1400;
+  for (let i = 0; i < 5; i++, t += 150) act(r, 0, "fire", t, true, 2);
+  const hit = act(r, 3, "fire", t, true, 2);
+  assert.equal(hit.hit, "down");
+  assert.equal(hit.target, 2);
+  assert.equal(r.players[2].killer, 3);
+  assert.equal(act(r, 0, "fire", t, true, 2).hit, "grace");
+  assert.equal(act(r, 2, "fire", t, true, 1), null);
+  assert.equal(act(r, 1, "fire", t, true, 0).hit, "tag");
+  assert.deepEqual(
+    r.players.map((q) => q.score),
+    [0, 0, 0, 1],
+  );
+  assert.equal(act(r, 2, "fire", t + R.respawn, true, 3).hit, "tag");
+  const names = r.players.map((q) => q.name);
+  const end = r.end;
+  for (let i = 0; i < 4; i++) act(r, i, "rematch", end + 1);
+  assert.equal(r.round, 2);
+  assert.deepEqual(
+    r.players.map((q) => q.name),
+    names,
+  );
+  assert.ok(r.players.every((q) => !q.score && q.killer === undefined));
+});

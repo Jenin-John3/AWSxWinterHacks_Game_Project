@@ -24,6 +24,8 @@
     "test:split": "node scripts/setup.js && node scripts/split-test.js",
     "verify:release": "node scripts/verify-release.js",
     "test:offline": "node scripts/offline-test.js",
+    "test:ground": "node scripts/ground-test.js",
+    "test:royale": "node scripts/royale-test.js",
     "test:arena": "node scripts/arena-test.js",
     "test:reconnect": "node scripts/reconnect-test.js",
     "test:duel": "node scripts/duel-test.js"

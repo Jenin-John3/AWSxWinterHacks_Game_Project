@@ -1,11 +1,11 @@
 {
   "name": "Whiteout by Heisenet",
   "short_name": "Whiteout",
-  "description": "A winter FPS for phones with public snowfield matches and private camera duels.",
+  "description": "Phone-only AR Royale, Spiti Relay arena and private camera duels.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
-  "orientation": "portrait",
+  "orientation": "landscape",
   "display": "standalone",
   "background_color": "#08141c",
   "theme_color": "#08141c",

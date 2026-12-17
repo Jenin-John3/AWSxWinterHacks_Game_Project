@@ -3,7 +3,7 @@ let detector;
 self.onmessage = async ({ data }) => {
   try {
     if (!data.frame) {
-      detector = await loadDetector(data.silhouette);
+      detector = await loadDetector(data.silhouette, data.count);
       self.postMessage({ ready: true });
       return;
     }

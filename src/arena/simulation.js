@@ -14,6 +14,7 @@ import {
   trace,
 } from "./map.js";
 import { weather } from "../rules.js";
+import { callsign } from "../identity.js";
 export const MAX = 8,
   DURATION = 150000,
   GOAL = 12;
@@ -180,11 +181,15 @@ export class Arena {
       player(id, true, id % 3, this.start),
     );
   }
-  join(now, gun = 0) {
+  join(now, gun = 0, name) {
     let id = this.players.findIndex((p) => p.bot);
     if (id < 0) id = this.players.length;
     if (id >= MAX) return -1;
     const p = player(id, false, gunIndex(gun), Math.max(now, this.start));
+    p.callsign = callsign(name, NAMES[id], [
+      ...NAMES.filter((_, i) => i !== id),
+      ...this.players.filter((q) => q.id !== id).map((q) => q.callsign),
+    ]);
     this.players[id] = p;
     if (now > this.start) reset(p, this.players, now);
     return id;
@@ -275,9 +280,10 @@ export class Arena {
       this.round++;
       this.start = now + 2500;
       this.end = this.start + DURATION;
-      this.players = this.players.map((p) =>
-        player(p.id, p.bot, p.gun, this.start),
-      );
+      this.players = this.players.map((p) => ({
+        ...player(p.id, p.bot, p.gun, this.start),
+        callsign: p.callsign,
+      }));
     }
     if (now < this.start || now >= this.end) return;
     const storm = weather(now - this.start).intensity;
@@ -331,6 +337,7 @@ export class Arena {
       players: this.players.map(
         ({
           id,
+          callsign,
           bot,
           x,
           z,
@@ -352,6 +359,7 @@ export class Arena {
           blocks,
         }) => ({
           id,
+          callsign,
           bot,
           x: round(x),
           z: round(z),

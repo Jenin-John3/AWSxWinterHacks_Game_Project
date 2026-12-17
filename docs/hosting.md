@@ -4,7 +4,7 @@
 
 The original demo ran on Cloudflare Workers and Durable Objects. This checkout contains a separate AWS Lightsail package and a Vercel build. No new production address is assumed. The initial demo, provider permissions and accounts are independent of these instructions. No cloud sign-in is needed for a local build.
 
-| Deployment | Game link | Camera duels and public arena |
+| Deployment | Game link | AR Royale, camera duels and public arena |
 | --- | --- | --- |
 | Vercel preview, no match origin | Vercel | Local bots and loadout only |
 | AWS alone | HTTPS on the Lightsail static IP | One Node server on AWS serves the game and live rooms |
@@ -114,9 +114,11 @@ Complete Certbot's account prompts yourself. Confirm the live certificate path m
 
 ## 6. Verify before sharing a link
 
-- Check the public AWS `/health` from another network with normal TLS verification. On Vercel, use the AWS origin for health. Confirm the production frontend shows **Global arena**. If a cached preview remains, close all game tabs and reopen the production address.
-- Use two real phones in portrait. Phone A creates a room. Phone B scans the QR or enters the code. Test camera consent, ready, a shielded hit and rematch. Try the global arena separately and check it never asks for a camera.
-- From your local repo with Chrome and FFmpeg, run `npm run verify:release -- https://play.example https://203.0.113.10` with **your** real game and server origins. For AWS-only, supply only the AWS origin. Do this on a deployment you control before inviting players. The command checks the canonical page, TLS, Cedar health, two virtual camera clients, public arena, reconnect and offline play. It opens real connections. Only a passing run writes a new link and QR in the printed `.local/release/` folder. The QR opens the main menu without a room code. Replace the old QR in the edit manually.
+- Check the public AWS `/health` from another network with normal TLS verification. On Vercel, use the AWS origin for health. Confirm the production frontend shows **AR Royale** and **Global arena**. If a cached preview remains, close all game tabs and reopen the production address.
+- Keep the site and server on matching builds. Allow camera and geolocation for the site itself. Forward WebSocket upgrades for /ground/ as well as /match and /arena/.
+- Check AR Royale on real phones outdoors. Host solo and teams, try both landscape grips, join by QR and check map updates, lost GPS, team changes, elimination and winner screens. Only play with consenting participants. Browser tests use synthetic fixes and cameras.
+- Test the camera duel on two real phones in landscape. Phone A creates a room. Phone B scans the QR or enters the code. Test camera consent, ready, a shielded hit and rematch. Try the global arena separately and check it never asks for a camera.
+- From your local repo with Chrome and FFmpeg, run `npm run verify:release -- https://play.example https://203.0.113.10` with **your** real game and server origins. For AWS-only, supply only the AWS origin. Do this on a deployment you control before inviting players. The command checks the canonical page, TLS, Cedar health, AR Royale with simulated GPS, camera duel, public arena, reconnect and offline play. It opens real connections. Only a passing run writes a new link and QR in the printed `.local/release/` folder. The QR opens the main menu without a room code. Replace the old QR in the edit manually.
 - Confirm the game origin, QR and `/how-to-play/` agree. Use that origin in the final video, README and submission. Keep the original demo available until both phones have passed. The production sitemap is at `/sitemap.xml` when an origin is set. [Search Console](https://search.google.com/search-console/) can request indexing. Ranking is up to search engines.
 
 ## Development and fallback

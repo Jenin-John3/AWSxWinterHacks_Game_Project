@@ -1,3 +1,4 @@
+import { burst } from "../gear.js";
 import { context, sight, label, snowfall } from "../field.js";
 import {
   GUNS,
@@ -85,7 +86,7 @@ export function leaderboard(snapshot, id, room, now, ended) {
         '"><span>' +
         (i + 1) +
         "</span><b>" +
-        NAMES[p.id] +
+        p.callsign +
         (p.id === id ? " · YOU" : "") +
         "</b><span>" +
         (p.bot ? "BOT" : room < 0 ? "LOCAL" : "LIVE") +
@@ -103,7 +104,7 @@ export function leaderboard(snapshot, id, room, now, ended) {
   const title = ended
     ? order[0].id === id
       ? "Victory"
-      : NAMES[order[0].id] + " wins"
+      : order[0].callsign + " wins"
     : "Spiti Relay";
   const countdown = Math.max(0, Math.ceil((snapshot.end + REST - now) / 1000));
   const html =
@@ -157,6 +158,7 @@ export function makeDisplay() {
   let hit = -1e5,
     hurt = -1e5,
     by = -1,
+    attacker = "",
     result,
     down = -1e5,
     elimination,
@@ -167,7 +169,7 @@ export function makeDisplay() {
     feed.textContent = "";
     intro.innerHTML =
       "<strong>SPITI RELAY &nbsp; / &nbsp; " +
-      NAMES[id] +
+      id +
       "</strong><span>" +
       (matchMedia("(pointer:coarse)").matches
         ? "Stick to move · Hold fire and drag to aim"
@@ -175,7 +177,7 @@ export function makeDisplay() {
       "</span>";
     join = t;
   };
-  function event(e, id, t) {
+  function event(e, id, t, players) {
     if (e.by === id && e.to >= 0) {
       hit = t;
       result = e;
@@ -183,13 +185,15 @@ export function makeDisplay() {
     if (e.to === id && e.damage) {
       hurt = t;
       by = e.by;
+      attacker = players[e.by]?.callsign;
     }
     if (e.kind === "down") {
-      feed.textContent = NAMES[e.by] + "  ›  " + NAMES[e.to];
+      feed.textContent =
+        players[e.by].callsign + "  ›  " + players[e.to].callsign;
       shown = t;
       if (e.by === id) {
         down = t;
-        elimination = NAMES[e.to];
+        elimination = players[e.to].callsign;
       }
     }
   }
@@ -295,7 +299,7 @@ export function makeDisplay() {
       c.fillRect(0, 0, w, h);
       label(
         c,
-        "ELIMINATED BY " + (NAMES[by] || "STORM"),
+        me.callsign + "  /  ELIMINATED BY " + (attacker || "STORM"),
         cx,
         cy - 17,
         15,
@@ -317,6 +321,14 @@ export function makeDisplay() {
     const victim = trace(me, ps, yaw, tilt, now).victim;
     const confirm = unit(1 - (t - hit) / 315);
     sight(c, cx, cy, !!victim, kick, ads, confirm, result?.kind);
+    burst(
+      c,
+      cx,
+      cy,
+      (t - hit) / 315,
+      result?.kind === "block" ? "#8efaff" : "#ff7938",
+      result?.kind === "down" ? 90 : 38,
+    );
     if (pain && ps[by]) {
       c.save();
       c.translate(cx, cy);

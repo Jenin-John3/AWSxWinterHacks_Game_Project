@@ -119,7 +119,7 @@ test("both online modes accept the configured site and refuse an unrelated previ
   await once(svc, "listening");
   const root = "ws://127.0.0.1:" + svc.address().port;
   t.after(() => svc.close());
-  for (const path of ["/match", "/arena/0/0"]) {
+  for (const path of ["/match", "/arena/0/0", "/ground/SNQW2345"]) {
     const allowed = new WebSocket(root + path, {
       origin: "https://whiteout.example",
     });

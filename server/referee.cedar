@@ -1,6 +1,6 @@
 // A seat in a private match is bound to a WebSocket by the server.
 permit(principal is Player, action == Action::"join", resource is Match)
-when { !principal.member && resource.lobby && resource.duel && resource.seats < 2 };
+when { !principal.member && resource.lobby && resource.duel && resource.seats < resource.capacity };
 
 permit(principal is Player, action == Action::"ready", resource is Match)
 when { principal.member && resource.lobby };

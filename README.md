@@ -8,18 +8,31 @@ Winter Hacks 2026 · Bharat Builds Tour · AWS open-source track
 
 ![Whiteout by Team Heisenet, a winter first-person game for phones](public/share.jpg)
 
-What if a blizzard hit both phones in the middle of a duel? In Whiteout you have one thermal pulse. Use it to see through the snow, or save it to block an incoming burst. You get 4.7 seconds of clear vision and just 1.25 seconds of protection.
+**AR Royale** puts 2–50 friends in a private match on their phones. Survive a shared snowstorm, spot named virtual opponents through the camera and use one thermal pulse for 4.7 seconds of clear vision and 1.25 seconds of protection.
 
-## Try it in portrait
+## Play in landscape
 
 | Who's playing | Start here | How to play |
 | --- | --- | --- |
+| 2–50 nearby players | **AR Royale** | Host solo or teams. Join with the eight-character code or QR. On each phone, allow camera and location, pick a team if enabled and tap **Ready**. The host starts the match. |
 | Just you, online | **Global arena** | Join Spiti Relay without a room code, camera, or sign-up. Move with the stick, drag to look, hold the trigger to fire. Tap the clock to see who's live. |
-| Two friends together | **Create duel** and **Join code** | Use the invite QR or the six-character code. On both phones, enable the camera, frame your partner’s shoulders and waist, then tap **Ready**. Aim by turning the phone. |
+| 2–4 friends in view | **Create duel** and **Join code** | Choose the size under Player ID and share a six-character code or QR. Enable the camera and tap **Ready**. For 3–4 players, tap a vest to assign its name. |
 | Just you, offline | **Loadout** → **Practise offline with bots** | Open the game online once and let it cache. Reopen on the same device and browser. The map, weapons and opponents run locally. |
 | Trying the controls | **Firing range** or **Solo camera** | Tap moving targets without a camera, or practise tracking a consenting partner on one phone. These two modes use the online referee. |
 
-**Camera duels** last 90 seconds or until someone scores three eliminations. Both players get the same 24-round rifle. Six unblocked torso hits score an elimination. Stay still in a clear private space, play only with a willing partner and keep bystanders out of frame. Use only your phones. Open the link directly in Safari or Chrome if an in-app browser cannot use the camera.
+### How a 50-player round works
+
+1. The host creates an invite-only room. Each phone gets a room-specific player ID, unique nickname and private reconnect token. Both Glacier and Ember need players in team mode. Switching teams resets readiness. Seats lock when the host starts.
+2. Enable the host’s location first. Other phones must be within 500 m of that starting point. Only fixes accurate to 40 m or better count. The server shares approximate relative positions on a five-metre grid with active participants. Tap the radar to see names and distances. Tracks stop on elimination.
+3. The camera shows named **virtual** helmets and vests. The map represents approximate positions. Overlapping bearings are spread into distinct aim points, and under 10 m the game assigns a stable virtual direction. Turn or swipe to line up a target, then hold fire. Nobody needs to move or wear a tag.
+4. For every shot the server checks the player, sequence, timing, ammo, aim against the target layout, allegiance and shield. Six unblocked hits eliminate a player. Only the final hit awards a kill. The defeated player sees their name and killer, loses access to the live map and can follow standings. Last player or team alive wins.
+5. Keep the same tab open to resume a dropped connection within 25 seconds. A 20-second-old GPS fix disables shooting and removes the marker. After 45 seconds without a fix, the player forfeits. Leaving also forfeits. Multiple survivors on opposing sides when the room reaches 30 minutes mean a draw.
+
+[Field test and example round](docs/ar-royale.md) · [Room rules](server/ground.js) · [WebSocket host](server/ground-host.js) · [Shared target projection](src/ground.js) · [Client](src/royale.js) · [Rendering](src/ground-view.js)
+
+### Other modes
+
+**Camera duels** last 90 seconds or until someone scores three eliminations. All players get the same 24-round rifle. Six unblocked torso hits score an elimination. Stay still in a clear private space, play only with a willing partner and keep bystanders out of frame. Use only your phones. Open the link directly in Safari or Chrome if an in-app browser cannot use the camera.
 
 **Global arena** supports up to eight players in a match. Bots keep the map playable and give up seats to people. Select the Kestrel 24, Lynx 36 or Summit 8 in **Loadout**. A storm rolls in after ten seconds and repeats every eighteen. Hold the orange ring at the relay for 2.5× faster pulse recharge. Watch for footprints before the next storm covers them. Reach 12 eliminations first or lead at 2 minutes 30 seconds.
 
@@ -39,9 +52,11 @@ The server derives the seat, time, weapon state and protection window. The arena
 
 ### Camera and trust
 
-Google MediaPipe locates shoulders and hips on the device. During a pulse, supported devices colour the foreground silhouette. Battery saver uses lighter torso brackets. This is a game effect. No actual temperature is measured. Multiple valid torsos or stale tracking prevent a positive hit reading.
+In AR Royale, consent enables the camera and browser geolocation. Coordinates are rounded on the device to 1/20,000 of a degree. The server uses an in-memory room origin to convert them to offsets. Active phones receive offsets during play, never the origin. The game stops sending positions and stops camera tracks on elimination, exit or match end. Play only with trusted people in a clear private space. A player who knows their own location may infer others’ approximate locations.
 
-Whiteout sends an on-target boolean with a camera shot. It does not send camera frames, body landmarks or a mask. It requests no microphone or GPS access. The match server cannot independently verify a phone’s pose estimate, so camera play relies on fair play between friends. Keep the room code private. The game stores preferences and cached assets on your device. Hosting providers can receive ordinary connection information. See the privacy section in the [field manual](public/how-to-play/index.html).
+The server checks the submitted angles against its own virtual layout. Phones can misreport location or aim. There is no face recognition, physical line-of-sight check or guarantee that a virtual marker lines up with a person.
+
+Camera duels and solo training use MediaPipe for local pose estimation and send an on-target flag and optional target ID. This relies on fair play. The two-player duel rejects ambiguous torsos. Larger duels require manual vest assignment. The thermal silhouette is a visual effect. Camera frames, landmarks and masks stay on the device. The game never requests a microphone. Only AR Royale requests location. Preferences and game files can be stored locally. See the [field manual](public/how-to-play/index.html).
 
 ## Build and test
 
@@ -54,7 +69,9 @@ npm run build
 npm start
 ```
 
-Open [the local game](http://127.0.0.1:4173/). Phone cameras require HTTPS outside localhost. [Monish’s quick start](docs/monish.md) covers pulling, contributing and testing without any cloud account.
+Open [the local game](http://127.0.0.1:4173/). Use HTTPS on physical phones for camera and location. Run the compiled game and its matching WebSocket server together. [Monish’s quick start](docs/monish.md) covers pulling, contributing and testing without any cloud account.
+
+For live editing, use `npm run dev` and open the address printed by Vite. It serves the game UI, health check and all three WebSocket routes on the same local port. Production and offline checks use the compiled build.
 
 ## Host the game
 
@@ -72,6 +89,8 @@ The commands above do not provision infrastructure. Follow the [setup, cost and 
 Install Chrome and FFmpeg to reproduce the browser checks after a build.
 
 ```sh
+npm run test:ground
+npm run test:royale
 npm run test:duel
 npm run test:arena
 npm run test:offline
@@ -79,7 +98,7 @@ npm run test:reconnect
 npm run test:split
 ```
 
-These tests use isolated Chromium contexts. The camera test turns a [MediaPipe sample photograph](https://storage.googleapis.com/mediapipe-assets/pose.jpg) into a local virtual camera, runs the real detector, checks the shield, victory, rematch and camera shutdown, and inspects outgoing messages. The arena test checks two connected players, touch, firing, portrait lock and no camera access. The offline test disconnects the browser and plays with bots. The reconnect test drops both players mid-duel for 13 seconds and verifies the same match resumes. The split test builds a practice preview, then runs the game with the frontend and match server on separate ports. For the first four checks, set `WHITEOUT_URL` to a deployment you control and `WHITEOUT_MATCH_URL` to the match origin when separate. Browser checks do not establish behaviour on physical phones.
+The ground test uses 50 local WebSockets with synthetic coordinates. The Royale browser test uses two simulated cameras and GPS fixes to check teams, the map, rendering, elimination and media shutdown. Browser tests use isolated Chromium contexts. The camera test turns a [MediaPipe sample photograph](https://storage.googleapis.com/mediapipe-assets/pose.jpg) into a local virtual camera, runs the real detector, checks the shield, victory, rematch and camera shutdown, and inspects outgoing messages. The arena test checks two connected players, touch, firing, horizontal play and no camera access. The offline test disconnects the browser and plays with bots. The reconnect test drops both players mid-duel for 13 seconds and verifies the same match resumes. The split test builds a practice preview, then runs the game with the frontend and match server on separate ports. For individual browser checks, set `WHITEOUT_URL` to a deployment you control and `WHITEOUT_MATCH_URL` to the match origin when separate. Browser checks do not establish behaviour on physical phones.
 
 ## Build history and credits
 

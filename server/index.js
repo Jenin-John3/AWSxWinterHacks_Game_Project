@@ -7,6 +7,7 @@ import { join, extname } from "node:path";
 import { randomBytes, randomInt } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { act, room, engine } from "./game.js";
+import { GroundHost } from "./ground-host.js";
 import { ArenaHost } from "./arena.js";
 import { authorize } from "./game.js";
 import { modes } from "../src/rules.js";
@@ -75,7 +76,7 @@ export function createGameServer({
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader(
       "Permissions-Policy",
-      "camera=(self), microphone=(), geolocation=()",
+      "camera=(self), microphone=(), geolocation=(self)",
     );
     res.setHeader(
       "Content-Security-Policy",
@@ -111,17 +112,39 @@ export function createGameServer({
     maxPayload: 512,
     perMessageDeflate: false,
   });
-  const arenas = new Map();
+  const arenas = new Map(),
+    grounds = new Map();
   server.on("upgrade", (req, socket, head) => {
     if (
-      !/^\/(match|arena\/[0-7]\/[012])(?:\?room=[A-Z2-9]{6})?$/.test(req.url) ||
+      !/^\/(?:ground\/[A-HJ-NP-Z2-9]{8}|match(?:\?room=[A-Z2-9]{6})?|arena\/[0-7]\/[012](?:\?name=[a-zA-Z0-9_-]{1,12})?)$/.test(
+        req.url,
+      ) ||
       !acceptsClient(req.headers, allowed) ||
       wss.clients.size >= 128
     )
       return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => {
+      if (req.url.startsWith("/ground/")) {
+        const code = req.url.slice(8);
+        if (!grounds.has(code))
+          grounds.set(
+            code,
+            new GroundHost(code, { room, engine, authorize }, () =>
+              grounds.delete(code),
+            ),
+          );
+        const host = grounds.get(code);
+        ws.on("message", (data, binary) =>
+          host.read(ws, binary ? null : data.toString()),
+        );
+        ws.on("close", () => host.remove(ws));
+        ws.on("error", () => host.remove(ws));
+        host.add(ws);
+        return;
+      }
       if (req.url.startsWith("/arena/")) {
-        const [, , number, gun] = req.url.split("/");
+        const address = new URL(req.url, "http://localhost");
+        const [, , number, gun] = address.pathname.split("/");
         if (!arenas.has(number))
           arenas.set(number, new ArenaHost({ room, engine, authorize }));
         const host = arenas.get(number);
@@ -130,7 +153,7 @@ export function createGameServer({
         );
         ws.on("close", () => host.remove(ws));
         ws.on("error", () => host.remove(ws));
-        host.add(ws, Number(gun));
+        host.add(ws, Number(gun), address.searchParams.get("name"));
         return;
       }
       wss.emit("connection", ws);
@@ -200,7 +223,7 @@ export function createGameServer({
           let key = makeCode();
           while (rooms.has(key)) key = makeCode();
           match = {
-            r: room(key, mode),
+            r: room(key, mode, msg),
             connections: [],
             expiry: now + 1800000,
           };
@@ -217,7 +240,7 @@ export function createGameServer({
             m.connections[seat].ws = ws;
           } else {
             seat = m.connections.length;
-            if (!act(m.r, seat, "join", now))
+            if (!act(m.r, seat, "join", now, false, undefined, msg.name))
               return fail(ws, "That room is full or already playing.");
           }
           match = m;
@@ -235,13 +258,21 @@ export function createGameServer({
       if (!["ready", "fire", "reload", "pulse", "rematch"].includes(action))
         return;
       if (match.connections.some((c) => !c.ws)) return;
-      const event = act(match.r, seat, action, now, msg.hit === true);
+      const event = act(
+        match.r,
+        seat,
+        action,
+        now,
+        msg.hit === true,
+        msg.target,
+      );
       if (event) broadcast(match, event);
       else send(ws, { seat, now, state: match.r, rejected: action });
     });
   });
   server.on("close", () => {
     clearInterval(timer);
+    for (const host of grounds.values()) host.stop();
     wss.close();
   });
   return server;

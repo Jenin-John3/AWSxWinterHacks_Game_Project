@@ -1,4 +1,4 @@
-// End-to-end test for two independent portrait phone contexts.
+// End-to-end test for two phones and both screen orientations.
 // Set WHITEOUT_URL to exercise a hosted frontend.
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
@@ -161,8 +161,14 @@ try {
   await a.page.tap("#aBack");
   await a.page.waitForSelector("#aBoard", { state: "hidden" });
   await b.page.setViewportSize({ width: 740, height: 360 });
-  await b.page.waitForSelector("#rotate");
-  assert.equal(await b.page.isVisible("#aFire"), false);
+  await b.page.waitForSelector("#aFire");
+  await b.page.waitForFunction(
+    () => document.querySelector("#arenaHud").clientWidth === 740,
+  );
+  await shot(b.page, "landscape");
+  const before = b.shots;
+  await b.page.tap("#aFire");
+  await poll(() => b.shots > before, "landscape fire failed");
   await b.page.setViewportSize({ width: 360, height: 740 });
   await b.page.waitForSelector("#aFire");
   for (const p of [a.page, b.page]) {
@@ -173,7 +179,7 @@ try {
   }
   assert.deepEqual(errors.slice(0, 3), []);
   console.log(
-    "Portrait lock, leave, zero camera requests and zero detector loads passed.",
+    "Landscape and portrait, leave, zero camera requests and zero detector loads passed.",
   );
 } finally {
   await browser.close();

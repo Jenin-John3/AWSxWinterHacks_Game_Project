@@ -29,7 +29,7 @@ try {
  small{display:block;color:#ff783e;font:bold 22px monospace;letter-spacing:.14em;margin-top:128px}
  p{margin:0;font-size:30px;color:#d7e7eb}
  footer{margin-top:86px;font:bold 18px monospace;letter-spacing:.12em}
- </style><main><header><img src="${mark}">HEISENET</header><small>SPITI VALLEY &nbsp; / &nbsp; WINTER FPS</small><h1>WHITEOUT</h1><p>Global arena &nbsp;·&nbsp; Camera duels</p><footer>FREE TO PLAY &nbsp; / &nbsp; MOBILE WEB</footer></main>`);
+ </style><main><header><img src="${mark}">HEISENET</header><small>SPITI VALLEY &nbsp; / &nbsp; WINTER FPS</small><h1>WHITEOUT</h1><p>AR Royale &nbsp;·&nbsp; Arena &nbsp;·&nbsp; Camera duels</p><footer>FREE TO PLAY &nbsp; / &nbsp; MOBILE WEB</footer></main>`);
   await p.evaluate(() => document.fonts.ready);
   await p.screenshot({ path: "public/share.jpg", quality: 91 });
   for (const size of [192, 512]) {

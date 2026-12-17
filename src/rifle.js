@@ -641,7 +641,11 @@ export function createWeapon(canvas) {
       kick *= 0.23;
       motion = 0;
     }
-    const density = Math.min(prefs.low ? 0.9 : 1.35, devicePixelRatio);
+    const density = Math.min(
+      prefs.low ? 0.9 : 1.35,
+      devicePixelRatio,
+      Math.sqrt(1350000 / (w * h)),
+    );
     if (w !== width || h !== height || render.getPixelRatio() !== density) {
       width = w;
       height = h;

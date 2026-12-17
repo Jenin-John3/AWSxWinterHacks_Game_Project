@@ -1,29 +1,46 @@
 import { rules as R, loaded, phase } from "../src/rules.js";
+import { callsign } from "../src/identity.js";
+export const freshPlayer = (name) => ({
+  name,
+  ammo: R.clip,
+  reloadAt: 0,
+  next: 0,
+  shieldEnd: 0,
+  chargedAt: 0,
+  immune: 0,
+  hp: 100,
+  thermalEnd: 0,
+  hits: 0,
+  shots: 0,
+  score: 0,
+  blocks: 0,
+  ready: false,
+  again: false,
+});
+
+let policySerial = 0;
 export function referee(cedar, staticPolicies) {
-  const policies = { staticPolicies };
-  const engine = "Cedar " + cedar.getCedarVersion();
-  const fresh = () => ({
-    ammo: R.clip,
-    reloadAt: 0,
-    next: 0,
-    shieldEnd: 0,
-    chargedAt: 0,
-    immune: 0,
-    hp: 100,
-    thermalEnd: 0,
-    hits: 0,
-    shots: 0,
-    score: 0,
-    blocks: 0,
-    ready: false,
-    again: false,
+  // Compile once per engine. Each authorization still evaluates the current
+  // membership, clock, weapon and shield state, with its own audit decision.
+  const preparsedPolicySetId = "whiteout-" + ++policySerial;
+  const parsed = cedar.preparsePolicySet(preparsedPolicySetId, {
+    staticPolicies,
   });
-  function room(code, mode) {
+  if (parsed.type !== "success")
+    throw Error("Invalid match policies: " + JSON.stringify(parsed));
+  const engine = "Cedar " + cedar.getCedarVersion();
+  function room(code, mode, options = {}) {
     return {
       code,
       mode,
       round: 1,
-      players: [fresh()],
+      capacity:
+        mode === "duel"
+          ? [3, 4].includes(options.size)
+            ? options.size
+            : 2
+          : 1,
+      players: [freshPlayer(callsign(options.name, "KITE", []))],
       start: 0,
       end: 0,
       audit: { allow: 0, deny: 0, recent: [] },
@@ -34,12 +51,12 @@ export function referee(cedar, staticPolicies) {
       stage = phase(r, now);
     const principal = { type: "Player", id: String(seat) },
       resource = { type: "Match", id: r.code };
-    const result = cedar.isAuthorized({
+    const result = cedar.statefulIsAuthorized({
       principal,
       action: { type: "Action", id: action },
       resource,
       context,
-      policies,
+      preparsedPolicySetId,
       entities: [
         {
           uid: principal,
@@ -62,6 +79,7 @@ export function referee(cedar, staticPolicies) {
           attrs: {
             duel: r.mode === "duel",
             seats: r.players.length,
+            capacity: r.capacity,
             lobby: stage === "lobby",
             live: stage === "live",
             finished: stage === "end",
@@ -90,7 +108,7 @@ export function referee(cedar, staticPolicies) {
       previous.at === now &&
       previous.decision === "allow"
     ) {
-      const shield = r.players[1 - seat]?.shieldEnd > now;
+      const shield = r.players[context.target]?.shieldEnd > now;
       if (!r.audit.block || shield)
         r.audit.block = {
           seat,
@@ -116,7 +134,15 @@ export function referee(cedar, staticPolicies) {
     r.end = r.start + R[r.mode];
   }
 
-  function act(r, seat, action, now, onTarget = false) {
+  function act(
+    r,
+    seat,
+    action,
+    now,
+    onTarget = false,
+    target = r.capacity === 2 ? 1 - seat : -1,
+    name,
+  ) {
     // Never forward a client action directly to the scoring policy.
     if (
       !["join", "ready", "fire", "reload", "pulse", "rematch"].includes(
@@ -126,13 +152,26 @@ export function referee(cedar, staticPolicies) {
     )
       return null;
     const p = r.players[seat],
-      other = r.players[1 - seat];
+      other =
+        Number.isInteger(target) && target !== seat
+          ? r.players[target]
+          : undefined;
+    if (r.mode === "duel" && !other) onTarget = false;
     const event = { seat, action };
-    if (action === "join") r.players.push(fresh());
+    if (action === "join")
+      r.players.push(
+        freshPlayer(
+          callsign(
+            name,
+            ["KITE", "ONYX", "ROOK", "ASHA"][seat],
+            r.players.map((q) => q.name),
+          ),
+        ),
+      );
     if (action === "ready") {
       p.ready = true;
       if (
-        (r.mode !== "duel" || r.players.length === 2) &&
+        (r.mode !== "duel" || r.players.length === r.capacity) &&
         r.players.every((x) => x.ready)
       )
         start(r, now);
@@ -140,7 +179,10 @@ export function referee(cedar, staticPolicies) {
     if (action === "rematch") {
       p.again = true;
       if (r.players.every((x) => x.again)) {
-        r.players = r.players.map(() => ({ ...fresh(), ready: true }));
+        r.players = r.players.map((q) => ({
+          ...freshPlayer(q.name),
+          ready: true,
+        }));
         r.round++;
         r.audit = { allow: 0, deny: 0, recent: [] };
         start(r, now);
@@ -153,6 +195,7 @@ export function referee(cedar, staticPolicies) {
     }
     if (action === "reload") p.reloadAt = now + R.reload;
     if (action === "fire") {
+      if (other && onTarget) event.target = target;
       p.shots++;
       p.ammo = loaded(p, now) - 1;
       p.next = now + R.cycle;
@@ -161,6 +204,7 @@ export function referee(cedar, staticPolicies) {
       const grace = !!other && other.immune > now;
       if (
         authorize(r, seat, "tag", now, {
+          target: other ? target : -1,
           shot: true,
           onTarget: onTarget === true,
           protected: shielded || grace,
@@ -176,6 +220,7 @@ export function referee(cedar, staticPolicies) {
             p.score++;
             event.hit = "down";
             Object.assign(other, {
+              killer: seat,
               immune: now + R.respawn,
               hp: 100,
               ammo: R.clip,

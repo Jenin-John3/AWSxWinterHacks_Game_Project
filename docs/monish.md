@@ -29,7 +29,7 @@ npm run build
 npm start
 ```
 
-Open [the local game](http://127.0.0.1:4173/) in Chrome with a portrait viewport. The Node server runs the game, matchmaking and AWS Cedar. On Windows, `Play Whiteout.cmd` builds and runs locally too. Stop with Ctrl+C. Rebuild after frontend changes.
+Open [the local game](http://127.0.0.1:4173/) in Chrome with a landscape viewport. The Node server runs the game, matchmaking and AWS Cedar. On Windows, `Play Whiteout.cmd` builds and runs locally too. Stop with Ctrl+C. Rebuild after frontend changes.
 
 ## Contribute without account access
 
@@ -57,7 +57,8 @@ git push -u mine HEAD
 | --- | --- |
 | Check the complete game locally | The commands above |
 | Test a practice-only preview on Vercel | [Import your fork](https://vercel.com/new) in your own project. Keep the default root and leave `WHITEOUT_MATCH_URL` empty. |
-| Check camera duels, arena and reconnect with separate web and match servers | Chrome, FFmpeg and `npm run test:split`. Uses a virtual camera and local ports. |
+| Test AR Royale | Run npm run test:ground for 50 local clients and npm run test:royale for two simulated phone browsers after building. |
+| Check AR Royale, camera duels, arena and reconnect with separate web and match servers | Chrome, FFmpeg and `npm run test:split`. Uses a virtual camera and local ports. |
 | Enable a public Vercel link for two phones | Give the AWS owner the production Vercel origin. The owner configures the match server and returns its public HTTPS origin. Put that in `WHITEOUT_MATCH_URL` for Production and redeploy. [Full setup](hosting.md) |
 
 Only the two **public HTTPS addresses** need to pass between teammates. A game URL gives player access. Neither teammate needs the other's cloud console, access keys, CLI session or administrator role.
@@ -67,6 +68,7 @@ Only the two **public HTTPS addresses** need to pass between teammates. A game U
 | Area | Files |
 | --- | --- |
 | Game UI, camera and rendering | [src](../src), [index.html](../index.html) |
+| AR Royale | [Lobby](../src/royale.js), [targets](../src/ground.js), [match rules](../server/ground.js) and [room host](../server/ground-host.js) |
 | Shared arena simulation and map | [src/arena](../src/arena) |
 | Match rules, Cedar and sockets | [server](../server), [tests](../tests) |
 | Vercel and AWS | [vercel.json](../vercel.json), [site.js](../scripts/site.js), [lightsail.js](../scripts/lightsail.js) |

@@ -1,4 +1,5 @@
 // Device-only preferences, with a safe default for private browsing.
+import { cleanName } from "./identity.js";
 const key = "whiteout-controls-v1";
 let saved = {};
 try {
@@ -7,6 +8,8 @@ try {
 const reduced =
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
 export const prefs = {
+  name: cleanName(saved.name),
+  size: [3, 4].includes(saved.size) ? saved.size : 2,
   left: saved.left === true,
   low: saved.low === true,
   quiet: saved.quiet ?? reduced,

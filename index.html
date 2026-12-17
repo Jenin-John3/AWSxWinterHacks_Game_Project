@@ -9,13 +9,10 @@
     <meta name="theme-color" content="#0a141b" />
     <meta
       name="description"
-      content="Play Whiteout, a free portrait shooter by Team Heisenet. Join the global Spiti Relay arena without a camera or start a private camera duel with a friend."
+      content="Play Whiteout, a free winter shooter by Team Heisenet. Play AR Royale for 2–50 players or join the Spiti Relay arena."
     />
-    <title>Whiteout – Mobile Winter FPS &amp; Camera Duel | Heisenet</title>
-    <link
-      rel="canonical"
-      href="__WHITEOUT_SITE__/"
-    />
+    <title>Whiteout – AR Royale and Winter FPS | Heisenet</title>
+    <link rel="canonical" href="__WHITEOUT_SITE__/" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -28,18 +25,12 @@
     <meta property="og:title" content="Whiteout | Heisenet" />
     <meta property="og:site_name" content="Heisenet Whiteout" />
     <meta property="og:type" content="website" />
-    <meta
-      property="og:url"
-      content="__WHITEOUT_SITE__/"
-    />
+    <meta property="og:url" content="__WHITEOUT_SITE__/" />
     <meta
       property="og:description"
-      content="Fight through a Spiti Valley whiteout. Drop into a global arena or challenge a friend to a two-phone camera duel."
+      content="Play a one-life AR Royale with 2–50 phones, drop into Spiti Relay or challenge friends to a camera duel."
     />
-    <meta
-      property="og:image"
-      content="__WHITEOUT_SITE__/share.jpg"
-    />
+    <meta property="og:image" content="__WHITEOUT_SITE__/share.jpg" />
     <meta
       property="og:image:alt"
       content="Whiteout by Heisenet. A winter operator in front of a Himalayan sunset."
@@ -53,7 +44,7 @@
         "@type": "VideoGame",
         "name": "Whiteout",
         "alternateName": "Heisenet Whiteout",
-        "description": "A free mobile first-person shooter with a global winter arena and private two-phone camera duels.",
+        "description": "A free mobile shooter with private AR Royale matches, a global winter arena and camera duels.",
         "url": "__WHITEOUT_SITE__/",
         "image": "__WHITEOUT_SITE__/share.jpg",
         "inLanguage": "en",
@@ -109,6 +100,13 @@
           <img src="/mark.svg" alt="" />HEISENET
         </button>
         <div class="tools">
+          <button
+            data-act="profile"
+            id="profileName"
+            aria-label="Username and AR room size"
+          >
+            Player
+          </button>
           <button class="icon" data-act="sound" aria-label="Mute audio">
             <i data-lucide="volume-2"></i>
           </button>
@@ -123,10 +121,15 @@
       <main id="menu">
         <div class="eyebrow"><b></b> SPITI VALLEY&ensp; / &ensp;WINTER FPS</div>
         <h1>WHITEOUT</h1>
-        <p class="tagline">Fight through the storm. Own the relay.</p>
+        <p class="tagline">One life. Outlast the storm.</p>
         <div class="choices">
+          <button id="royalePlay" class="action primary" data-act="royale">
+            <img alt="" src="/mark.svg" /><span
+              >AR Royale<small>2–50 players · One life</small></span
+            ><i data-lucide="chevrons-right"></i>
+          </button>
           <div class="playRow">
-            <button class="action primary" data-act="arena">
+            <button class="action" data-act="arena">
               <i data-lucide="globe"></i>
               <span id="arenaLabel"
                 >Global arena<small>Quick play · No camera</small></span
@@ -204,6 +207,7 @@
           <div id="aBoard" hidden></div>
         </div>
       </section>
+      <section id="ground" hidden></section>
       <section id="panel" hidden></section>
       <div id="hud" hidden>
         <button class="icon" id="exit" data-act="exit" aria-label="Match menu">
@@ -229,11 +233,6 @@
       </div>
       <div id="overlay" hidden></div>
       <div id="toast" role="status" hidden></div>
-    </div>
-    <div id="rotate">
-      <img src="/mark.svg" alt="" />
-      <h2>Turn your phone</h2>
-      <p>Whiteout plays in portrait.</p>
     </div>
     <noscript
       >Whiteout requires JavaScript for gameplay.

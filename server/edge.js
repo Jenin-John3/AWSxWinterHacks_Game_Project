@@ -3,6 +3,7 @@ import * as cedar from "@cedar-policy/cedar-wasm/web";
 import wasm from "@cedar-policy/cedar-wasm/web/cedar_wasm_bg.wasm";
 import policy from "./referee.cedar?raw";
 import { referee } from "./referee.js";
+import { GroundHost } from "./ground-host.js";
 import { ArenaHost } from "./arena.js";
 import { modes } from "../src/rules.js";
 cedar.initSync({ module: wasm });
@@ -21,6 +22,8 @@ export default {
       req.headers.get("Origin") !== url.origin
     )
       return new Response("Not found", { status: 404 });
+    const ground = url.pathname.match(/^\/ground\/([A-HJ-NP-Z2-9]{8})$/);
+    if (ground) return ctx.exports.GroundRoom.getByName(ground[1]).fetch(req);
     const arena = url.pathname.match(/^\/arena\/([0-7])\/[012]$/);
     if (arena)
       return ctx.exports.ArenaRoom.getByName("spiti-" + arena[1]).fetch(req);
@@ -31,6 +34,24 @@ export default {
   },
 };
 
+export class GroundRoom extends DurableObject {
+  fetch(req) {
+    const [client, ws] = Object.values(new WebSocketPair());
+    const host = (this.host ??= new GroundHost(
+      new URL(req.url).pathname.slice(8),
+      ref,
+      () => {
+        this.host = null;
+      },
+    ));
+    ws.accept();
+    ws.addEventListener("message", (e) => host.read(ws, e.data));
+    for (const type of ["error", "close"])
+      ws.addEventListener(type, () => host.remove(ws));
+    host.add(ws);
+    return upgrade(client);
+  }
+}
 export class ArenaRoom extends DurableObject {
   host = new ArenaHost(ref);
   fetch(req) {
@@ -39,7 +60,11 @@ export class ArenaRoom extends DurableObject {
     ws.addEventListener("message", (e) => this.host.read(ws, e.data));
     for (const type of ["error", "close"])
       ws.addEventListener(type, () => this.host.remove(ws));
-    this.host.add(ws, Number(new URL(req.url).pathname.at(-1)));
+    this.host.add(
+      ws,
+      Number(new URL(req.url).pathname.at(-1)),
+      new URL(req.url).searchParams.get("name"),
+    );
     return upgrade(client);
   }
 }
@@ -57,7 +82,13 @@ export class DuelRoom extends DurableObject {
     this.sessions = new Map();
     // Hibernation restores the last compact snapshot from either active socket.
     for (const ws of ctx.getWebSockets()) {
-      const a = ws.deserializeAttachment();
+      let a = ws.deserializeAttachment();
+      if (a instanceof Uint8Array) {
+        a = JSON.parse(new TextDecoder().decode(a));
+        a.state.r.players = a.state.r.players.map((values) =>
+          Object.fromEntries(a.keys.map((key, i) => [key, values[i]])),
+        );
+      }
       if (a) {
         this.sessions.set(ws, a.seat);
         this.state = a.state;
@@ -83,7 +114,15 @@ export class DuelRoom extends DurableObject {
         ...r,
         audit: { ...r.audit, recent: r.audit.recent.slice(0, 4) },
       };
-      ws.serializeAttachment({ seat, state: { ...this.state, r: saved } });
+      const keys = Object.keys(saved.players[0])
+        .filter((k) => k !== "killer")
+        .concat("killer");
+      saved.players = saved.players.map((p) => keys.map((k) => p[k]));
+      ws.serializeAttachment(
+        new TextEncoder().encode(
+          JSON.stringify({ keys, seat, state: { ...this.state, r: saved } }),
+        ),
+      );
       send(ws, {
         seat,
         now: Date.now(),
@@ -139,7 +178,7 @@ export class DuelRoom extends DurableObject {
       if (action === "create" && modes.includes(msg.mode)) {
         if (this.state) return fail(ws, "Room unavailable. Try again.");
         this.state = {
-          r: ref.room(code, msg.mode),
+          r: ref.room(code, msg.mode, msg),
           tokens: [],
           expires: t + 1800000,
         };
@@ -157,7 +196,9 @@ export class DuelRoom extends DurableObject {
             }
         } else if (action === "join") {
           seat = this.state.tokens.length;
-          if (!ref.act(this.state.r, seat, "join", t))
+          if (
+            !ref.act(this.state.r, seat, "join", t, false, undefined, msg.name)
+          )
             return fail(ws, "Room is full or in play.");
         } else return fail(ws, "Invalid session.");
       }
@@ -176,7 +217,14 @@ export class DuelRoom extends DurableObject {
       this.sessions.size < this.state.tokens.length
     )
       return;
-    const e = ref.act(this.state.r, seat, action, t, msg.hit === true);
+    const e = ref.act(
+      this.state.r,
+      seat,
+      action,
+      t,
+      msg.hit === true,
+      msg.target,
+    );
     if (e) this.publish(e);
     else send(ws, { now: t, seat, state: this.state.r, rejected: action });
   }

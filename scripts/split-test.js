@@ -69,6 +69,7 @@ try {
     p.on("websocket", (ws) => errors.push("Unexpected socket " + ws.url()));
     await p.goto(client + "/#join=ABC234");
     await p.waitForSelector("#arenaLabel:has-text('Local arena')");
+    assert.ok(await p.locator("#royalePlay").isHidden());
     for (const act of ["join", "host", "solo", "range"])
       assert.ok(await p.locator("#menu [data-act=" + act + "]").isDisabled());
     await p.screenshot({ path: ".local/static-preview.jpg", quality: 90 });

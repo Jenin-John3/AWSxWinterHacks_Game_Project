@@ -1,6 +1,7 @@
 import { prefs } from "./preferences.js";
 export class Camera {
-  constructor(video) {
+  constructor(video, count = 2) {
+    this.count = count;
     this.video = video;
     this.reset();
   }
@@ -83,8 +84,8 @@ export class Camera {
             if (data.error) reject(Error(data.error));
             if (data.ready) resolve();
           };
-          this.canMask = !prefs.low;
-          worker.postMessage({ silhouette: this.canMask });
+          this.canMask = !prefs.low && this.count === 2;
+          worker.postMessage({ silhouette: this.canMask, count: this.count });
         });
         this.worker.onmessage = ({ data }) => {
           if (data.error) {
@@ -109,7 +110,7 @@ export class Camera {
     if (this.stopped) return;
     try {
       const { loadDetector } = await import("./vision.js");
-      this.detector = await loadDetector();
+      this.detector = await loadDetector(false, this.count);
       if (this.stopped) this.detector.close();
     } catch (e) {
       console.warn(e);

@@ -151,7 +151,8 @@ export function trace(shooter, players, yaw, tilt, now) {
   let range = terrainHit(shooter, yaw, tilt),
     victim = null;
   for (const p of players) {
-    if (p === shooter || p.id === shooter.id || p.dead > now) continue;
+    if (p === shooter || p.id === shooter.id || p.dead > now || p.hp === 0)
+      continue;
     const x = p.x - shooter.x,
       z = p.z - shooter.z;
     const depth = x * Math.sin(yaw) - z * Math.cos(yaw),

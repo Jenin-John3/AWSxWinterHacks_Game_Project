@@ -47,7 +47,7 @@ export async function verifyGame(site, backend, canonical = site) {
       "Expected a Whiteout server running Cedar 4 at the match origin.",
     );
   console.log("Game page and match service found.", data.engine);
-  for (const id of ["duel", "arena", "reconnect", "offline"]) {
+  for (const id of ["royale", "duel", "arena", "reconnect", "offline"]) {
     const child = spawn(process.execPath, ["scripts/" + id + "-test.js"], {
       env: {
         ...process.env,

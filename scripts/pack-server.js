@@ -45,11 +45,15 @@ const files = {
 for (const rel of [
   "server/index.js",
   "server/origins.js",
+  "server/ground.js",
+  "server/ground-host.js",
+  "src/ground.js",
   "server/game.js",
   "server/arena.js",
   "server/referee.js",
   "server/referee.cedar",
   "src/rules.js",
+  "src/identity.js",
   "src/arena/map.js",
   "src/arena/simulation.js",
 ]) {

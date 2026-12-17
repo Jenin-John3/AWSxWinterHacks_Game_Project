@@ -76,9 +76,21 @@ try {
   const data = await (await fetch(url + "health")).json();
   assert.match(data.engine, /^Cedar 4\./);
   console.log("Unpacked bundle", data);
-  for (const scenario of ["duel", "arena", "offline", "reconnect"])
+  for (const scenario of [
+    "ground",
+    "royale",
+    "duel",
+    "arena",
+    "offline",
+    "reconnect",
+  ])
     exec(["scripts/" + scenario + "-test.js"], {
-      env: { ...process.env, WHITEOUT_URL: url, WHITEOUT_MATCH_URL: url },
+      env: {
+        ...process.env,
+        WHITEOUT_LOCAL_TEST_PORT: String(port),
+        WHITEOUT_URL: url,
+        WHITEOUT_MATCH_URL: url,
+      },
     });
 } finally {
   if (node?.connected) node.disconnect();

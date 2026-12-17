@@ -1,5 +1,6 @@
+import { prefs } from "../preferences.js";
 import { Arena } from "./simulation.js";
-import { onlinePlay,socketFor } from "../endpoint.js";
+import { onlinePlay, socketFor } from "../endpoint.js";
 
 // One room per outpost. Fill the first available room so strangers meet.
 // Never move a live match between online and local simulations without notice.
@@ -23,13 +24,14 @@ export function openArena(gun, receive, notice, offline = false) {
     if (closed) return;
     const now = Date.now();
     training = new Arena(now);
-    id = training.join(now, gun);
+    id = training.join(now, gun, prefs.name);
     receive(training.snapshot(now), id, -1);
     if (reason) notice(reason + " Playing locally with bots.");
   }
   function connect(room) {
     if (room >= 8) return practice("All rooms are full.");
     const url = socketFor("/arena/" + room + "/" + gun);
+    if (prefs.name) url.searchParams.set("name", prefs.name);
     const ws = (socket = new WebSocket(url));
     lastPacket = performance.now();
     ws.onmessage = ({ data }) => {

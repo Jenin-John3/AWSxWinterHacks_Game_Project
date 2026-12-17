@@ -7,7 +7,7 @@ export class ArenaHost {
     this.ref = referee;
     this.members = new Map();
   }
-  add(peer, gun) {
+  add(peer, gun, name) {
     const now = Date.now();
     if (!this.members.size) {
       this.log = this.ref.room("Spiti", "arena");
@@ -27,7 +27,7 @@ export class ArenaHost {
         return this.ref.authorize(r, p.id, action, t, ctx);
       });
     }
-    const id = this.game.join(now, gun);
+    const id = this.game.join(now, gun, name);
     if (id < 0) {
       peer.send(JSON.stringify({ error: "full" }));
       peer.close(1000, "Full");
@@ -49,7 +49,10 @@ export class ArenaHost {
   }
   step() {
     const t = Date.now();
+    const round = this.game.round;
     this.game.tick(t);
+    if (round !== this.game.round)
+      this.log.audit = { allow: 0, deny: 0, recent: [] };
     const snap = this.game.snapshot(t);
     snap.audit = [this.log.audit.allow, this.log.audit.deny];
     for (const [peer, state] of this.members) {

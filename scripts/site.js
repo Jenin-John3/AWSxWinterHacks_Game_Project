@@ -63,7 +63,7 @@ export function sitePages({ site, preview }) {
       emit("how-to-play/index.html", metadata(manual, site, preview));
       const indexable = site && !preview;
       const botRules = indexable
-        ? "User-agent: *\nAllow: /\nDisallow: /arena/\nDisallow: /match\nDisallow: /health\nSitemap: " +
+        ? "User-agent: *\nAllow: /\nDisallow: /ground/\nDisallow: /arena/\nDisallow: /match\nDisallow: /health\nSitemap: " +
           site +
           "/sitemap.xml\n"
         : "User-agent: *\nDisallow: /\n";

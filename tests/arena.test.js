@@ -132,3 +132,49 @@ test("bots navigate within the map and the next round resets", () => {
   assert.equal(g.round, 2);
   assert.ok(g.players.every((p) => !p.score));
 });
+
+test("a target due to respawn cannot award a second elimination in the same tick", () => {
+  for (const shooter of [0, 1]) {
+    for (const late of [0, 25, 65]) {
+      const g = new Arena(0);
+      g.join(0, 2);
+      g.join(0, 2);
+      g.players.length = 2;
+      const p = g.players[shooter],
+        q = g.players[1 - shooter];
+      Object.assign(p, { x: 2, z: 9, yaw: 0 });
+      Object.assign(q, { x: 2, z: 6, hp: 1, lastHurt: 5000 });
+      const input = { yaw: 0, tilt: 0, sx: 0, sy: 0, tap: true };
+      g.input(shooter, { ...input, seq: 1 }, 5000);
+      g.tick(5000);
+      assert.equal(p.score, 1);
+      const tick = q.dead + late;
+      g.input(shooter, { ...input, seq: 2 }, tick);
+      g.tick(tick);
+      assert.equal(p.shots, 2);
+      assert.equal(q.deaths, 1);
+      assert.equal(p.score, 1);
+      assert.equal(q.hp, 100);
+      assert.equal(q.dead, 0);
+      assert.ok(q.shield > tick);
+    }
+  }
+});
+
+test("arena callsigns survive round changes and stay distinct from bot names", () => {
+  const g = new Arena(0);
+  g.join(0, 0, "ONYX");
+  g.join(0, 0, "KITE");
+  const names = g.players.map((p) => p.callsign);
+  assert.equal(new Set(names).size, names.length);
+  g.tick(g.end + 9000);
+  assert.deepEqual(
+    g.snapshot(g.start).players.map((q) => q.callsign),
+    names,
+  );
+  g.leave(0, g.start);
+  assert.equal(
+    new Set(g.players.map((p) => p.callsign)).size,
+    g.players.length,
+  );
+});

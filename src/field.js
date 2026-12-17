@@ -1,10 +1,15 @@
+import { gear, burst } from "./gear.js";
 import { paintThermal } from "./thermal.js";
 import { prefs } from "./preferences.js";
-import { project, onTarget } from "./pose.js";
+import { project, onTarget, VestTracker } from "./pose.js";
 import { weather, rules as R } from "./rules.js";
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export function context(canvas, w, h) {
-  const d = Math.min(window.devicePixelRatio || 1, 1.65);
+  const d = Math.min(
+    window.devicePixelRatio || 1,
+    prefs.low ? 1 : 1.65,
+    Math.sqrt(1600000 / (w * h)),
+  );
   if (
     canvas.width !== Math.round(w * d) ||
     canvas.height !== Math.round(h * d)
@@ -216,8 +221,11 @@ export class Field {
     this.pointer = null;
     this.lock = false;
     this.targets = [];
+    this.tracker = new VestTracker();
+    this.target = undefined;
+    this.killAt = -1e6;
   }
-  draw({ w, h, t, dt, now, r, p, cam, drawWeapon }) {
+  draw({ w, h, t, dt, now, r, p, seat, cam, drawWeapon }) {
     const c = context(this.fx, w, h),
       f = context(this.layer, w, h);
     const elapsed = Math.max(0, now - r.start),
@@ -255,13 +263,29 @@ export class Field {
             cam.mirror,
           )
         : [];
-      this.lock = onTarget(this.targets, x, y);
-      if (this.targets.length === 1) {
+      this.tracker.update(this.targets, r.players, seat, now, cam.at);
+      const group = r.players.length > 2;
+      const aligned = this.targets.filter((q) => onTarget([q], x, y));
+      const aim = aligned.length === 1 ? aligned[0] : null;
+      this.lock =
+        !!aim &&
+        !aim.down &&
+        (group ? !!aim.player : this.targets.length === 1);
+      this.target = this.lock ? aim.id : undefined;
+      if (group) {
+        for (const q of this.targets) gear(f, q, now, thermal);
+        if (!this.targets.length) note = "FRAME A PLAYER";
+        else if (this.targets.some((q) => !q.player))
+          note = "TAP A VEST TO CYCLE NAMES";
+      } else if (this.targets.length === 1) {
         // A new pulse may start just before the next camera frame.
         // Keep the lock brackets steady until its mask arrives.
         const useMask = thermal && !!cam.worker && cam.canMask && !prefs.low;
-        if (useMask) paintThermal(f, cam, w, h, zoom, this.targets[0]);
-        mark(f, this.targets[0], thermal, useMask);
+        if (useMask && !this.targets[0].down)
+          paintThermal(f, cam, w, h, zoom, this.targets[0]);
+        const tracked = this.targets[0];
+        if (!tracked.down) mark(f, tracked, thermal, useMask);
+        if (r.mode === "duel") gear(f, tracked, now, thermal);
       } else
         note =
           this.targets.length > 1
@@ -323,6 +347,16 @@ export class Field {
       c.restore();
     }
     if (live) {
+      burst(
+        c,
+        x,
+        y,
+        (t - this.impact) / 340,
+        this.outcome === "block" ? "#7efbff" : "#ff8542",
+        this.outcome === "down" ? 98 : 42,
+      );
+      if (t - this.killAt < 1700)
+        label(c, this.killText, w / 2, h * 0.31, 13, "#ffb887");
       sight(
         c,
         x,
@@ -385,12 +419,19 @@ export class Field {
       const seconds = Math.ceil(((down ? p.immune : r.start) - now) / 1000);
       label(
         c,
-        down ? "RESPAWNING" : r.mode === "duel" ? "FIRST TO 3" : "GET READY",
+        down
+          ? p.name +
+              "  /  ELIMINATED BY " +
+              (r.players[p.killer]?.name ?? "RIVAL")
+          : r.mode === "duel"
+            ? "FIRST TO 3"
+            : "GET READY",
         w / 2,
         h * 0.5 - 49,
         12,
         "#a8ebff",
       );
+      if (down) label(c, "RESPAWN", w / 2, h * 0.5 + 62, 11);
       c.font = '900 78px "Barlow Condensed"';
       c.textAlign = "center";
       c.fillStyle = "#fff";
