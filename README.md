@@ -4,9 +4,9 @@
 
 Winter Hacks 2026 · Bharat Builds Tour · AWS open-source track
 
-[**Play Whiteout**](https://whiteout-heisenet.campusdrop-fft26.workers.dev/) · [Field manual and map](https://whiteout-heisenet.campusdrop-fft26.workers.dev/how-to-play/) · [Project write-up](docs/submission.md) · [Hosting](docs/hosting.md)
+[**Monish’s quick start**](docs/monish.md) · [AWS and Vercel setup](docs/hosting.md) · [Field manual and map](public/how-to-play/index.html) · [Project write-up](docs/submission.md)
 
-[![Whiteout by Team Heisenet, a winter first-person game for phones](public/share.jpg)](https://whiteout-heisenet.campusdrop-fft26.workers.dev/)
+![Whiteout by Team Heisenet, a winter first-person game for phones](public/share.jpg)
 
 What if a blizzard hit both phones in the middle of a duel? In Whiteout you have one thermal pulse. Use it to see through the snow, or save it to block an incoming burst. You get 4.7 seconds of clear vision and just 1.25 seconds of protection.
 
@@ -27,13 +27,13 @@ Switch firing hand, aim sensitivity, motion effects, audio, haptics or battery s
 
 ## See AWS Cedar referee a shot
 
-The [Winter Hacks brief](https://www.wemakedevs.org/aws/winter) lists [Cedar](https://github.com/cedar-policy/cedar) as an AWS open-source project. Whiteout runs the actual Cedar 4.16.0 WebAssembly engine on the match server. The published site uses Cloudflare Workers and Durable Objects for hosting. No AWS account or AWS cloud spend is needed to play.
+The [Winter Hacks brief](https://www.wemakedevs.org/aws/winter) lists [Cedar](https://github.com/cedar-policy/cedar) as an AWS open-source project. Whiteout runs the actual Cedar 4.16.0 WebAssembly engine on the match server. Cedar also runs locally without an AWS account. The [hosting guide](docs/hosting.md) covers the AWS Lightsail package, an optional Vercel frontend and which parts still need deployment.
 
 1. Start a camera duel. Have one player use **Pulse** as the other fires on target.
 2. Finish the round. Expand **AWS Cedar** on the results screen.
 3. Find the blocked shot. **Fire → Allow** consumes ammunition. **Tag → Deny** leaves health unchanged. The explicit protection rule takes precedence over the scoring permit.
 
-[Policies](server/referee.cedar) · [Server-side decision and audit code](server/referee.js) · [Public arena adapter](server/arena.js) · [Live engine version](https://whiteout-heisenet.campusdrop-fft26.workers.dev/health)
+[Policies](server/referee.cedar) · [Server-side decision and audit code](server/referee.js) · [Public arena adapter](server/arena.js) · [Local engine version](http://127.0.0.1:4173/health)
 
 The server derives the seat, time, weapon state and protection window. The arena calculates motion, cover and intersections on the server. Each human player’s online weapon actions pass through Cedar. Bots and offline practice use local game rules.
 
@@ -41,11 +41,11 @@ The server derives the seat, time, weapon state and protection window. The arena
 
 Google MediaPipe locates shoulders and hips on the device. During a pulse, supported devices colour the foreground silhouette. Battery saver uses lighter torso brackets. This is a game effect. No actual temperature is measured. Multiple valid torsos or stale tracking prevent a positive hit reading.
 
-Whiteout sends an on-target boolean with a camera shot. It does not send camera frames, body landmarks or a mask. It requests no microphone or GPS access. The match server cannot independently verify a phone’s pose estimate, so camera play relies on fair play between friends. Keep the room code private. The game stores preferences and cached assets on your device. Hosting providers can receive ordinary connection information. [Privacy details](https://whiteout-heisenet.campusdrop-fft26.workers.dev/how-to-play/#privacy)
+Whiteout sends an on-target boolean with a camera shot. It does not send camera frames, body landmarks or a mask. It requests no microphone or GPS access. The match server cannot independently verify a phone’s pose estimate, so camera play relies on fair play between friends. Keep the room code private. The game stores preferences and cached assets on your device. Hosting providers can receive ordinary connection information. See the privacy section in the [field manual](public/how-to-play/index.html).
 
 ## Build and test
 
-Use Node.js 22.18+ and npm. The build downloads the pinned Pose Landmarker Lite model and checks its SHA-256. The standalone Node server serves compiled assets, the health endpoint and WebSocket rooms.
+Use Node.js 24 LTS and npm. The build downloads the pinned Pose Landmarker Lite model and checks its SHA-256. The standalone Node server serves compiled assets, the health endpoint and WebSocket rooms.
 
 ```sh
 npm ci
@@ -54,7 +54,20 @@ npm run build
 npm start
 ```
 
-Open [the local game](http://127.0.0.1:4173/). Use the public HTTPS link for phone cameras. [Hosting notes](docs/hosting.md) cover the optional development tunnel, the free-tier limits and the standalone server.
+Open [the local game](http://127.0.0.1:4173/). Phone cameras require HTTPS outside localhost. [Monish’s quick start](docs/monish.md) covers pulling, contributing and testing without any cloud account.
+
+## Host the game
+
+| Goal | Command | Result |
+| --- | --- | --- |
+| Play or develop locally | `npm run build` then `npm start` | Full game and server on loopback |
+| Preview on Vercel | `npm run build:vercel` | Static output in `dist`. Without a match URL it runs local bot practice. |
+| Serve the full game on AWS | `npm run aws:prepare -- <static-IPv4>` | A local ZIP for a single Ubuntu Lightsail instance |
+| Use a Vercel URL with AWS rooms | `npm run aws:prepare -- <static-IPv4> <https://public-site>` | A ZIP that also accepts the chosen frontend. Set `WHITEOUT_MATCH_URL` on Vercel to the AWS HTTPS origin. |
+
+The commands above do not provision infrastructure. Follow the [setup, cost and verification guide](docs/hosting.md) before publishing. A Git push by itself does not migrate the game. The initial demo stays independent while a new address is being prepared.
+
+### Browser checks
 
 Install Chrome and FFmpeg to reproduce the browser checks after a build.
 
@@ -63,9 +76,10 @@ npm run test:duel
 npm run test:arena
 npm run test:offline
 npm run test:reconnect
+npm run test:split
 ```
 
-These tests use isolated Chromium contexts. The camera test turns a [MediaPipe sample photograph](https://storage.googleapis.com/mediapipe-assets/pose.jpg) into a local virtual camera, runs the real detector, checks the shield, victory, rematch and camera shutdown, and inspects outgoing messages. The arena test checks two connected players, touch, firing, portrait lock and no camera access. The offline test disconnects the browser and plays with bots. The reconnect test drops both players mid-duel for 13 seconds and verifies the same match resumes. Set `WHITEOUT_URL` to a deployment you control to exercise that release. Browser checks do not establish behaviour on physical phones.
+These tests use isolated Chromium contexts. The camera test turns a [MediaPipe sample photograph](https://storage.googleapis.com/mediapipe-assets/pose.jpg) into a local virtual camera, runs the real detector, checks the shield, victory, rematch and camera shutdown, and inspects outgoing messages. The arena test checks two connected players, touch, firing, portrait lock and no camera access. The offline test disconnects the browser and plays with bots. The reconnect test drops both players mid-duel for 13 seconds and verifies the same match resumes. The split test builds a practice preview, then runs the game with the frontend and match server on separate ports. For the first four checks, set `WHITEOUT_URL` to a deployment you control and `WHITEOUT_MATCH_URL` to the match origin when separate. Browser checks do not establish behaviour on physical phones.
 
 ## Build history and credits
 

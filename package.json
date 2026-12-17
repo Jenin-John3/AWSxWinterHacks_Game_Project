@@ -18,6 +18,7 @@
     "predev": "node scripts/setup.js",
     "phone": "node scripts/phone.js",
     "package:server": "npm run build && node scripts/pack-server.js",
+    "aws:prepare": "node scripts/prepare-lightsail.js",
     "brand": "node scripts/brand.js",
     "test:package": "node scripts/package-test.js",
     "test:split": "node scripts/setup.js && node scripts/split-test.js",

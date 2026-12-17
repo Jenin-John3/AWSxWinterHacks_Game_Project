@@ -2,7 +2,7 @@
 
 **Team Heisenet · Monish R and Jenin John S**
 
-[Play in portrait](https://whiteout-heisenet.campusdrop-fft26.workers.dev/) · [Public repository](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project) · [Map and controls](https://whiteout-heisenet.campusdrop-fft26.workers.dev/how-to-play/)
+[Public repository](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project) · [Run the game](../README.md#build-and-test) · [Map and controls](../public/how-to-play/index.html)
 
 ## Short write-up
 
@@ -14,7 +14,7 @@ Playing alone? Join Spiti Relay, a public 3D arena where up to eight players com
 
 ### Where AWS fits
 
-We chose the [AWS open-source track](https://www.wemakedevs.org/aws/winter). Our server runs [Cedar](https://github.com/cedar-policy/cedar) through WebAssembly. A shot can be legal while its hit is forbidden. Cedar checks membership, round timing, ammunition and cooldowns before the shot, then checks the target’s protection before awarding damage. The result screen shows both decisions for a blocked shot. The [policies](../server/referee.cedar) are shared by the local Node server and our deployed Cloudflare Worker.
+We chose the [AWS open-source track](https://www.wemakedevs.org/aws/winter). Our server runs [Cedar](https://github.com/cedar-policy/cedar) through WebAssembly. A shot can be legal while its hit is forbidden. Cedar checks membership, round timing, ammunition and cooldowns before the shot, then checks the target’s protection before awarding damage. The result screen shows both decisions for a blocked shot. The same [policies](../server/referee.cedar) run in the local Node server, the original hosted demo and the [portable server package](hosting.md).
 
 Camera frames and body coordinates stay on the device. Camera shots carry a local on-target flag, so this mode depends on fair play. The public arena computes movement, cover and hit geometry on the server.
 
@@ -23,6 +23,8 @@ Camera frames and body coordinates stay on the device. Camera shots carry a loca
 Team Heisenet used OpenAI Codex extensively for code, testing, deployment, documentation and demo production. OpenAI ImageGen provided original game imagery and synthetic adult test images for virtual cameras in the demonstration. We ran real game clients and the real pose detector. The labelled camera demonstration uses simulated feeds. Three.js renders the 3D scene and Blender was used for the operator. [Audio sources](audio.md) · [Third-party notices](../public/licenses.txt)
 
 ## Video guide
+
+Before submission, test the chosen public HTTPS address on both phones. Use that address in the submission form, video description and end-card QR. The current draft references the first demo host.
 
 | Time | What to look for |
 | --- | --- |

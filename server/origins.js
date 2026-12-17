@@ -22,7 +22,16 @@ export function origin(value, label = "Origin") {
     !["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)
   )
     throw bad();
-  if (u.hostname.endsWith(".") || !u.hostname) throw bad();
+  // Domain labels and valid bracketed IPv6 only. The same normalized value
+  // can appear in HTML, XML, and a systemd Environment directive.
+  if (
+    !u.hostname.startsWith("[") &&
+    (u.hostname.length > 253 ||
+      !u.hostname
+        .split(".")
+        .every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)))
+  )
+    throw bad();
   return u.origin;
 }
 
