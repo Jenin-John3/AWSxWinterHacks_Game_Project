@@ -1,5 +1,7 @@
 import * as T from "three";
+import { prefs } from "../preferences.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { winter } from "./winter.js";
 import { buildOutpost } from "./outpost.js";
 import { clamp, distance, GUNS } from "./map.js";
 export async function createScene(canvas) {
@@ -38,6 +40,7 @@ export async function createScene(canvas) {
   render.shadowMap.needsUpdate = true;
   scene.add(sun, new T.HemisphereLight(0xd6edff, 0xb9cce2, 1.71));
   const backdrop = buildOutpost(scene, sky);
+  const effects = winter(scene);
   const shade = document.createElement("canvas");
   shade.width = shade.height = 64;
   const c = shade.getContext("2d"),
@@ -165,7 +168,12 @@ export async function createScene(canvas) {
       );
     }
   }
-  let width, height;
+  let width,
+    height,
+    scale = 0,
+    frames = 0,
+    elapsed = 0,
+    auto = 1.5;
   function draw({
     w,
     h,
@@ -182,10 +190,28 @@ export async function createScene(canvas) {
     storm,
     motion,
   }) {
-    if (width !== w || height !== h) {
+    // Adjust only after a sustained run of slow frames. Avoid alternating
+    // resolution with every short shader compile or network stall.
+    if (!prefs.low) {
+      elapsed += dt;
+      if (++frames >= 105) {
+        const ms = elapsed / frames;
+        if (ms > 35 && auto > 1) auto = Math.max(0.9, auto - 0.3);
+        else if (ms < 19 && auto < 1.5) auto = Math.min(1.5, auto + 0.15);
+        frames = 0;
+        elapsed = 0;
+      }
+    }
+    const targetScale = Math.min(
+      devicePixelRatio,
+      prefs.low ? 0.83 : auto,
+      1100 / h,
+    );
+    if (width !== w || height !== h || scale !== targetScale) {
       width = w;
       height = h;
-      render.setPixelRatio(Math.min(devicePixelRatio, 1.5, 1100 / h));
+      scale = targetScale;
+      render.setPixelRatio(scale);
       render.setSize(w, h, false);
       camera.aspect = w / h;
     }
@@ -195,16 +221,21 @@ export async function createScene(canvas) {
     camera.updateProjectionMatrix();
     camera.position.set(
       me.x,
-      1.52 + motion * 0.016 * Math.sin(t * 0.016),
+      1.52 + (prefs.quiet ? 0 : motion * 0.016 * Math.sin(t * 0.016)),
       me.z,
     );
-    camera.rotation.set(tilt + kick * 0.011, -yaw, 0, "YXZ");
+    camera.rotation.set(
+      tilt + (prefs.quiet ? 0 : kick * 0.011),
+      -yaw,
+      0,
+      "YXZ",
+    );
     camera.updateMatrixWorld();
     backdrop.position.x = me.x;
     backdrop.position.z = me.z;
     const heat = me.heat > now;
     scene.fog.density = 0.019 + storm * (heat ? 0.008 : 0.047);
-    backdrop.material.color.setScalar(1 - 0.45 * storm);
+    backdrop.material.userData.blow.value = storm * (heat ? 0.22 : 0.98);
     for (const a of actors) if (a) a.root.visible = false;
     for (const p of ps) {
       if (p.id === id) continue;
@@ -230,7 +261,7 @@ export async function createScene(canvas) {
       a.dot.material.color.setHex(glow ? 0x47e4ff : 0xff5b1a);
       a.dot.visible = !dead;
       a.dot.rotation.y = t * 0.002;
-      a.flash.visible = t - a.shoot < 91;
+      a.flash.visible = !prefs.quiet && t - a.shoot < 91;
       j.chest.rotation.x =
         p.tilt * 0.7 - Math.max(0, 1 - (t - a.shoot) / 170) * 0.09;
       j.chest.position.y =
@@ -260,6 +291,7 @@ export async function createScene(canvas) {
         s.mesh.scale.setScalar(1.4 - age * 4);
       }
     }
+    effects(ps, t, dt, storm);
     render.render(scene, camera);
   }
   function dispose() {

@@ -93,6 +93,35 @@ test("Cedar protects shielded arena opponents and enforces SMG capacity", () => 
     h.remove(b);
   }
 });
+test("the relay speeds up an active pulse cooldown without granting extra cover", () => {
+  const g = new Arena(0);
+  g.join(0);
+  g.join(0);
+  g.players.length = 2;
+  const [near, far] = g.players;
+  Object.assign(near, { x: 2, z: 1.3 });
+  Object.assign(far, { x: 2, z: 12 });
+  for (const p of g.players)
+    g.input(p.id, { seq: 1, yaw: 0, tilt: 0, sx: 0, sy: 0, pulse: true }, 6000);
+  g.tick(6000);
+  assert.equal(near.charge, 20000);
+  assert.equal(near.shield, 7250);
+  for (let i = 1; i <= 40; i++) g.tick(6000 + i * 100);
+  assert.equal(near.charge - 10000, 4000);
+  assert.equal(far.charge - 10000, 10000);
+  assert.equal(near.shield, far.shield);
+});
+test("stale input stops motion and held fire when the connection drops", () => {
+  const g = new Arena(0);
+  g.join(0);
+  g.players.length = 1;
+  g.input(0, { seq: 1, yaw: 0, tilt: 0, sx: 0, sy: 1, fire: true }, 3000);
+  g.tick(3000);
+  const { z, shots } = g.players[0];
+  g.tick(3700);
+  assert.equal(g.players[0].z, z);
+  assert.equal(g.players[0].shots, shots);
+});
 test("bots navigate within the map and the next round resets", () => {
   const g = new Arena(0);
   g.join(0);

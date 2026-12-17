@@ -77,6 +77,29 @@ export function referee(cedar, staticPolicies) {
     }
     const decision = result.response.decision;
     r.audit[decision]++;
+    // Keep one joined pair of decisions for the post-match explanation.
+    // Only a real, on-target shot into a protected opponent can set it.
+    const previous = r.audit.recent[0];
+    if (
+      action === "tag" &&
+      context.protected &&
+      context.onTarget &&
+      decision === "deny" &&
+      previous?.action === "fire" &&
+      previous.seat === seat &&
+      previous.at === now &&
+      previous.decision === "allow"
+    ) {
+      const shield = r.players[1 - seat]?.shieldEnd > now;
+      if (!r.audit.block || shield)
+        r.audit.block = {
+          seat,
+          at: now,
+          shield,
+          shot: previous.reason[0],
+          guard: result.response.diagnostics.reason[0],
+        };
+    }
     r.audit.recent.unshift({
       action,
       seat,

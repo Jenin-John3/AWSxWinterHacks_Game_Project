@@ -170,7 +170,7 @@ export function makeDisplay() {
       NAMES[id] +
       "</strong><span>" +
       (matchMedia("(pointer:coarse)").matches
-        ? "Left stick to move · Drag to look and fire"
+        ? "Stick to move · Hold fire and drag to aim"
         : "WASD to move · Arrows to look · Space to fire") +
       "</span>";
     join = t;

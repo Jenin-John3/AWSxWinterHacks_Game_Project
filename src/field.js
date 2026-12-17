@@ -1,3 +1,4 @@
+import { prefs } from "./preferences.js";
 import { project, onTarget } from "./pose.js";
 import { weather, rules as R } from "./rules.js";
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -24,7 +25,9 @@ export function snowfall(c, w, h, t, v = 0, menu = false) {
   c.save();
   c.strokeStyle = "#f1fbff";
   c.lineCap = "round";
-  const count = menu ? 65 : 30 + Math.round(220 * v);
+  const count = menu
+    ? 65
+    : 30 + Math.round((prefs.quiet || prefs.low ? 80 : 220) * v);
   for (let i = 0; i < count; i++) {
     const [a, b, s] = snow[i];
     const x =
@@ -228,7 +231,7 @@ export class Field {
       ((this.aim && !loading && !down ? 1 : 0) - this.ads) *
       (1 - Math.exp(-dt * 0.018));
     this.recoil *= Math.exp(-dt * 0.014);
-    const kick = this.recoil,
+    const kick = this.recoil * (prefs.quiet ? 0.3 : 1),
       zoom = 1 + this.ads * 0.42;
     const x = (this.pointer?.x ?? 0.5) * w,
       y = (this.pointer?.y ?? 0.5) * h - kick * (this.ads > 0.5 ? 5 : 12);

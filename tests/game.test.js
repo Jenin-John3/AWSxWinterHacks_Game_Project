@@ -26,11 +26,35 @@ test("thermal pulse blocks the opening volley and cannot be spammed", () => {
   act(r, 1, "pulse", t);
   assert.equal(act(r, 0, "fire", t, true).hit, "block");
   assert.equal(r.players[1].blocks, 1);
+  assert.equal(r.audit.block.at, t);
+  assert.ok(r.audit.block.shield && r.audit.block.guard && r.audit.block.shot);
   assert.equal(act(r, 1, "pulse", t + 1), null);
   assert.equal(act(r, 0, "fire", t + 1, true), null);
   assert.equal(act(r, 0, "fire", t + 2000, true).hit, "tag");
   assert.equal(r.players[1].hp, 83);
   assert.equal(r.players[1].thermalEnd, t + R.thermal);
+});
+test("a blocked shot survives the rolling decision list and stays within the restore size", () => {
+  const r = duel(),
+    t = r.start;
+  act(r, 1, "pulse", t);
+  act(r, 0, "fire", t, true);
+  for (let n = 1; n <= 10; n++) act(r, 0, "fire", t + 170 * n, false);
+  assert.equal(r.audit.block.at, t);
+  assert.equal(r.audit.recent.length, 8);
+  const saved = {
+    ...r,
+    audit: { ...r.audit, recent: r.audit.recent.slice(0, 4) },
+  };
+  const attachment = {
+    seat: 0,
+    state: {
+      tokens: ["a".repeat(36), "b".repeat(36)],
+      expires: Date.now(),
+      r: saved,
+    },
+  };
+  assert.ok(Buffer.byteLength(JSON.stringify(attachment)) < 1800);
 });
 test("automatic and tactical reloads use referee time", () => {
   const r = duel(),

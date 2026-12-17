@@ -1,4 +1,5 @@
 import * as T from "three";
+import { prefs } from "./preferences.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -385,20 +386,122 @@ function support(m) {
     );
   });
 }
-export function createWeapon(canvas) {
-  const render = new T.WebGLRenderer({
-    canvas,
-    alpha: true,
-    antialias: true,
-    powerPreference: "high-performance",
+// The armoury and first-person models are built from the same meshes.
+let inspection;
+export function inspectWeapon(mount, gun) {
+  if (!inspection) {
+    const renderer = new T.WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      powerPreference: "low-power",
+    });
+    const scene = new T.Scene(),
+      camera = new T.PerspectiveCamera(29, 1, 0.01, 12);
+    const hemi = new T.HemisphereLight(0xe1f5ff, 0x8299ae, 2.85);
+    const left = new T.DirectionalLight(0xffcf92, 2.9);
+    left.position.set(-3, 2, 3);
+    const rim = new T.DirectionalLight(0x76ceff, 6);
+    rim.position.set(1, 2, -3);
+    const pivot = new T.Group();
+    scene.add(pivot, hemi, left, rim, camera);
+    inspection = { renderer, scene, camera, pivot, m: material(), models: [] };
+  }
+  const { renderer, scene, camera, pivot, m, models } = inspection;
+  let model = models[gun];
+  if (!model) {
+    model = models[gun] = new T.Group();
+    const accent = [0xeb6225, 0x35d9bb, 0xdca75c][gun];
+    const profile = batch(m, (b, c) => {
+      b(carbon, 0, -0.214, 0.13, 0.08, 0.252, 0.116, 0.015, -0.28);
+      b(steel, 0, -0.34, 0.163, 0.083, 0.034, 0.124, 0.006, -0.28);
+      b(oxide, 0, -0.17, -0.001, 0.052, 0.019, 0.14, 0.004);
+      b(steel, 0, -0.133, 0.027, 0.02, 0.07, 0.019, 0.003, 0.52);
+      b(carbon, 0, -0.09, 0.416, 0.114, 0.244, 0.073, 0.021, -0.16);
+      b(steel, 0, -0.048, 0.315, 0.099, 0.104, 0.231, 0.019, 0.27);
+      b(oxide, 0, -0.117, 0.358, 0.067, 0.048, 0.167, 0.014, 0.49);
+      b(accent, 0, 0.058, 0.316, 0.131, 0.021, 0.034, 0.004);
+      for (const side of [-1, 1]) {
+        b(black, 0.065 * side, -0.082, -0.017, 0.016, 0.037, 0.121, 0.007);
+        for (let i = 0; i < 3; i++)
+          b(
+            accent,
+            0.074 * side,
+            -0.083,
+            -0.048 + i * 0.025,
+            0.003,
+            0.026,
+            0.012,
+            0.002,
+            0.25,
+          );
+      }
+    });
+    const mag = magazine(m);
+    mag.scale.set(
+      gun === 1 ? 0.68 : 1,
+      gun === 2 ? 0.66 : 1,
+      gun === 1 ? 0.82 : 1,
+    );
+    model.add(rifleBody(m, gun), mag, profile);
+    model.scale.z = [1, 0.79, 1.04][gun];
+    const bounds = new T.Box3().setFromObject(model);
+    model.position.copy(bounds.getCenter(new T.Vector3())).multiplyScalar(-1);
+    pivot.add(model);
+  }
+  for (const child of pivot.children) child.visible = child === model;
+  const canvas = renderer.domElement;
+  mount.replaceChildren(canvas);
+  canvas.setAttribute("aria-label", "Drag to rotate the 3D weapon");
+  let yaw = 0.42,
+    tilt = 0.13,
+    pointer;
+  function draw() {
+    if (!mount.isConnected || mount.hidden) return;
+    const w = mount.clientWidth,
+      h = mount.clientHeight;
+    if (!w || !h) return;
+    if (
+      Math.abs(canvas.width - w * renderer.getPixelRatio()) > 1 ||
+      Math.abs(canvas.height - h * renderer.getPixelRatio()) > 1
+    ) {
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(w, h, false);
+    }
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    camera.position.z = Math.max(
+      1.71,
+      [1.59, 1.47, 2.15][gun] / (0.515 * camera.aspect),
+    );
+    pivot.rotation.set(tilt, Math.PI * 0.5 + yaw, -0.061, "ZXY");
+    renderer.render(scene, camera);
+  }
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    pointer = [e.clientX, e.clientY];
+  };
+  canvas.onpointermove = (e) => {
+    if (!pointer) return;
+    yaw += (e.clientX - pointer[0]) * 0.012;
+    tilt = Math.max(-1, Math.min(1, tilt + (e.clientY - pointer[1]) * 0.009));
+    pointer = [e.clientX, e.clientY];
+    draw();
+  };
+  canvas.onpointerup =
+    canvas.onpointercancel =
+    canvas.onlostpointercapture =
+      () => {
+        pointer = null;
+      };
+  draw();
+  const resize = new ResizeObserver(() => {
+    if (canvas.parentNode === mount && mount.isConnected) draw();
+    else resize.disconnect();
   });
-  render.setClearColor(0, 0);
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(53, 1, 0.025, 6);
-  const m = material(),
-    group = new T.Group(),
-    hand = support(m);
-  const mag = batch(m, (b) => {
+  resize.observe(mount);
+}
+function magazine(m) {
+  return batch(m, (b) => {
     b(oxide, 0, -0.205, -0.147, 0.087, 0.232, 0.124, 0.009, 0.16);
     for (let i = 0; i < 6; i++)
       b(
@@ -413,6 +516,21 @@ export function createWeapon(canvas) {
         0.16,
       );
   });
+}
+export function createWeapon(canvas) {
+  const render = new T.WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: true,
+    powerPreference: "high-performance",
+  });
+  render.setClearColor(0, 0);
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(53, 1, 0.025, 6);
+  const m = material(),
+    group = new T.Group(),
+    hand = support(m);
+  const mag = magazine(m);
   const lens = new T.Mesh(
     new T.PlaneGeometry(0.098, 0.099),
     new T.MeshBasicMaterial({
@@ -519,10 +637,15 @@ export function createWeapon(canvas) {
       flash.position.z = gun === 2 ? -1.32 : -0.93;
       light.position.z = flash.position.z;
     }
-    if (w !== width || h !== height) {
+    if (prefs.quiet) {
+      kick *= 0.23;
+      motion = 0;
+    }
+    const density = Math.min(prefs.low ? 0.9 : 1.35, devicePixelRatio);
+    if (w !== width || h !== height || render.getPixelRatio() !== density) {
       width = w;
       height = h;
-      render.setPixelRatio(Math.min(1.35, devicePixelRatio));
+      render.setPixelRatio(density);
       render.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -566,8 +689,9 @@ export function createWeapon(canvas) {
     );
     mag.position.y = -0.32 * Math.pow(dip, 3);
     hand.position.set(0.015 * dip, -0.22 * dip, 0.24 * dip);
-    light.intensity = shot < 66 ? [1.25, 0.73, 2.1][gun] * (1 - shot / 66) : 0;
-    flash.visible = shot < 58;
+    light.intensity =
+      !prefs.quiet && shot < 66 ? [1.25, 0.73, 2.1][gun] * (1 - shot / 66) : 0;
+    flash.visible = !prefs.quiet && shot < 58;
     flash.scale.setScalar((0.43 + Math.random() * 0.24) * [1, 0.68, 1.51][gun]);
     if (shot < 150 && Math.abs(t - shot - previousShot) > 2) {
       previousShot = t - shot;

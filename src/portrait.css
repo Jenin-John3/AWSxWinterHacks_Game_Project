@@ -1,3 +1,174 @@
+html[data-hand="left"] #stick {
+  left: auto;
+  right: 6cqw;
+}
+html[data-hand="left"] #aPulse {
+  left: auto;
+  right: 6cqw;
+}
+html[data-hand="left"] #aFire {
+  right: auto;
+  left: 6cqw;
+}
+html[data-hand="left"] #aAim {
+  right: auto;
+  left: 5cqw;
+}
+html[data-hand="left"] #aReload {
+  right: auto;
+  left: 10cqw;
+}
+html[data-hand="left"] #fire {
+  right: auto;
+  left: calc(var(--edge) + 3cqw);
+}
+html[data-hand="left"] #ads {
+  left: auto;
+  right: calc(var(--edge) + 3cqw);
+}
+html[data-hand="left"] #pulse {
+  left: auto;
+  right: calc(var(--edge) + 4cqw);
+}
+html[data-hand="left"] #reload {
+  right: auto;
+  left: calc(var(--edge) + 7cqw);
+}
+.setting {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  font-size: 15px;
+  border-bottom: 1px solid #b8d7e434;
+  gap: 10px;
+}
+.setting select {
+  font: 700 14px var(--mono);
+  color: var(--ice);
+  background: #0a1923;
+  padding: 6px;
+  border: 1px solid #607b87;
+}
+.setting input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 46px;
+  height: 25px;
+  border-radius: 30px;
+  background: #04111b;
+  border: 1px solid #a5c1d2a8;
+  cursor: pointer;
+  margin: 0;
+}
+.setting input::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto auto 3px;
+  border-radius: 50%;
+  width: 17px;
+  height: 17px;
+  background: #b5c6ce;
+}
+.setting input:checked {
+  background: var(--orange);
+  border-color: var(--orange);
+}
+.setting input:checked::before {
+  left: 24px;
+  background: #071521;
+}
+.sheet .preferenceNote {
+  font-size: 13px;
+}
+#inspect {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(104px, 17dvh, 166px);
+  margin: 4px 0 13px;
+  background:
+    radial-gradient(ellipse at center, #4e7288ad, #09162285),
+    repeating-linear-gradient(90deg, #6b8ca626 0 1px, transparent 1px 25px),
+    repeating-linear-gradient(0deg, #6b8ca626 0 1px, transparent 1px 25px);
+  position: relative;
+  box-shadow: inset 0 0 0 1px #6b8ca644;
+  font: 11px var(--mono);
+  color: var(--mist);
+}
+#inspect:after {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  content: "DRAG TO ROTATE";
+  font: 700 9px var(--mono);
+  color: #bfd6dd;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+#inspect canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#inspect canvas:active {
+  cursor: grabbing;
+}
+@media (max-height: 680px) {
+  #overlay .sheet {
+    padding: 13px 15px;
+  }
+  #overlay .setting {
+    min-height: 41px;
+    font-size: 14px;
+  }
+  #overlay .sheet .action {
+    height: 46px;
+    margin-top: 7px;
+  }
+  #overlay .sheet h2 {
+    font-size: 35px;
+    margin-bottom: 10px;
+  }
+  #overlay .sheet .sheethead {
+    margin-bottom: 3px;
+  }
+  #overlay .sheet .preferenceNote {
+    font-size: 12px;
+    margin: 9px 0;
+  }
+  #overlay .sheet .loadout {
+    height: 55px;
+    margin-bottom: 6px;
+  }
+  #inspect {
+    margin-bottom: 10px;
+    height: 95px;
+  }
+}
+.ruling {
+  margin-top: 10px;
+  border-left: 2px solid var(--orange);
+  background: #02111ba6;
+  padding: 13px;
+}
+.ruling .label {
+  color: var(--mist);
+  margin-bottom: 8px;
+}
+.ruling .line {
+  font-size: 12px;
+  padding: 8px 0;
+}
+.sheet .ruling p {
+  margin: 3px 0;
+  font: 500 13px/1.4 var(--body);
+}
 #footer a {
   display: inline-flex;
   align-items: center;

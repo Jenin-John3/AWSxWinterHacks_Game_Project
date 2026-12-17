@@ -8,6 +8,7 @@ import {
   distance,
   clamp,
 } from "./map.js";
+import { buzz } from "../preferences.js";
 import { weather } from "../rules.js";
 import { sound, wind } from "../audio.js";
 import { controls } from "./input.js";
@@ -28,6 +29,29 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
     board = $("aBoard"),
     display = makeDisplay();
   const weaponStats = GUNS[gun];
+  const steps = new Map();
+  let stride = 0;
+  function footsteps(now, snapshot, storm) {
+    for (const p of snapshot.players) {
+      const previous = steps.get(p.id);
+      const d = previous ? distance(p, previous) : Infinity;
+      if (d < 1.23 && !p.dead) continue;
+      const gap = previous ? now - previous.now : Infinity;
+      steps.set(p.id, { x: p.x, z: p.z, now });
+      if (d > 2.9 || p.dead || gap < 140) continue;
+      const mine = p.id === id;
+      const range = distance(p, me);
+      if (!mine && range > 12) continue;
+      const level = mine ? 0.57 : (1 - range / 12) ** 1.5 * 0.82;
+      const pan = mine ? 0 : Math.sin(bearing(me, p) - state.yaw);
+      sound(
+        "step" + ((++stride % 3) + 1),
+        mine ? 1.04 : 0.93,
+        level * (1 - storm * 0.68),
+        pan,
+      );
+    }
+  }
   let id = -1,
     room,
     snap,
@@ -88,6 +112,7 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
       ps = next.players.map((a) => ({ ...a }));
       showBoard = ended = false;
       board.hidden = true;
+      steps.clear();
       display.reset(t, seat);
       sound("tap");
     }
@@ -97,6 +122,7 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
     room = instance;
     lastPacket = t;
     snap = next;
+    footsteps(t, next, weather(next.now - next.start).intensity);
     for (const q of snap.players) {
       let r = ps[q.id];
       if (!r || q.bot !== r.bot || q.dead !== r.dead || distance(q, r) > 3)
@@ -112,6 +138,7 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
         else {
           lastShot = t;
           kick = Math.min(1.7, kick + weaponStats.kick);
+          buzz(e.kind === "down" ? "down" : "shot");
           sound("shot", [1, 1.18, 0.82][gun]);
           if (e.kind === "down") sound("down");
           else if (e.kind !== "miss") sound("hit");
@@ -126,7 +153,10 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
             Math.min(0.29, 2.7 / (2 + d)),
             Math.sin(bearing(p, source) - state.yaw),
           );
-        if (e.to === seat && e.damage) sound("incoming");
+        if (e.to === seat && e.damage) {
+          sound("incoming");
+          buzz("hurt");
+        }
       }
     }
   }

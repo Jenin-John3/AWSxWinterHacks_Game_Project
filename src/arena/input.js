@@ -1,3 +1,4 @@
+import { prefs } from "../preferences.js";
 import { clamp, angle } from "./map.js";
 
 export function controls(root, blocked, board) {
@@ -38,7 +39,8 @@ export function controls(root, blocked, board) {
     );
   }
   function turn(e) {
-    const sensitivity = (state.ads ? 1.26 : 2.35) / root.clientWidth;
+    const sensitivity =
+      ((state.ads ? 1.26 : 2.35) * prefs.sensitivity) / 100 / root.clientWidth;
     const dx = e.clientX - look.x,
       dy = e.clientY - look.y;
     state.yaw = angle(state.yaw + dx * sensitivity);
@@ -152,7 +154,8 @@ export function controls(root, blocked, board) {
     state.sx = clamp(strafe + keys.has("KeyD") - keys.has("KeyA"), -1, 1);
     state.sy = clamp(forward + keys.has("KeyW") - keys.has("KeyS"), -1, 1);
     state.fire = trigger !== undefined || keys.has("Space");
-    const speed = dt * (state.ads ? 0.0011 : 0.00215);
+    const speed =
+      (dt * (state.ads ? 0.0011 : 0.00215) * prefs.sensitivity) / 100;
     state.yaw = angle(
       state.yaw + speed * (keys.has("ArrowRight") - keys.has("ArrowLeft")),
     );

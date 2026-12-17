@@ -134,6 +134,7 @@ try {
   console.log("Shield, damage, victory and defeat confirmed.");
   await a.click("summary");
   assert.match(await a.innerText("details"), /Cedar 4/);
+  assert.match(await a.innerText(".ruling"), /Thermal pulse blocked/);
   await action(a, "again");
   await action(b, "again");
   await a.waitForSelector("#hud");

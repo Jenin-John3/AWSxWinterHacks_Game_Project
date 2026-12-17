@@ -11,6 +11,9 @@ const clips = {
   incoming: ["wav", 0.67],
   tap: ["wav", 0.58],
   wind: ["mp3", 0.29],
+  step1: ["wav", 0.31],
+  step2: ["wav", 0.31],
+  step3: ["wav", 0.31],
 };
 const bank = new Map();
 let context, main, gust, gustLevel, loading;

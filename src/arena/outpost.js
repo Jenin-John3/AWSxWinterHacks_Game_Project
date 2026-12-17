@@ -1,5 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { forest, patina } from "./winter.js";
 import { COVER, RELAY } from "./map.js";
 
 function canvasMap(width, height, draw) {
@@ -139,6 +140,17 @@ export function buildOutpost(scene, sky) {
     }
     if (k === "cabin") {
       box(0x536776, x, h / 2, z, w, h, d);
+      pole(steel, [x, h, z], [x, 6.45, z], 0.077);
+      for (let n = 0; n < 2; n++)
+        box(orange, x, 6.22 + n * 0.19, z, 0.2, 0.089, 0.2);
+      box(dark, x, h - 0.17, z, w + 0.25, 0.31, d + 0.19);
+      for (const side of [-1, 1]) {
+        for (let k = -2; k < 3; k++) {
+          const zz = z + k * 1.18;
+          box(steel, x + side * (w / 2 + 0.13), 0.34, zz, 0.07, 0.45, 0.96);
+          box(dark, x + side * (w / 2 + 0.16), 0.39, zz, 0.055, 0.12, 0.74);
+        }
+      }
       for (const s of [-1, 1]) {
         for (let a = -w / 2; a <= w / 2; a += 0.5)
           box(0x40515d, x + a, h / 2, z + (s * d) / 2, 0.055, h, 0.13);
@@ -155,12 +167,33 @@ export function buildOutpost(scene, sky) {
               0.045,
             );
         }
+        for (const a of [-1.85, 0, 1.85]) {
+          box(ice, x + a, 2.04, z + s * (d / 2 + 0.124), 1.6, 0.115, 0.29);
+          box(steel, x + a, 2.75, z + s * (d / 2 + 0.195), 1.42, 0.054, 0.057);
+          box(dark, x + a, 3.42, z + s * (d / 2 + 0.107), 1.65, 0.094, 0.32);
+        }
         for (let i = -3; i < 4; i++)
           box(steel, x + (s * w) / 2, h * 0.5, z + i, 0.12, h, 0.13);
         box(orange, x + s * (w / 2 + 0.07), 1.7, z, 0.08, 0.28, d);
         box(dark, x + s * (w / 2 + 0.1), 1.18, z, 0.08, 2.35, 1.37);
         box(steel, x + s * (w / 2 + 0.16), 1.12, z, 0.045, 2.2, 1.16);
-        stencil("17", x + s * (w / 2 + 0.17), 3.06, z, 3.6, (s * Math.PI) / 2);
+        const face = x + s * (w / 2 + 0.205);
+        box(dark, face, 1.45, z, 0.04, 0.68, 0.89);
+        box(0xf2a553, face + s * 0.028, 1.45, z, 0.025, 0.56, 0.75);
+        box(steel, face + s * 0.04, 1.45, z, 0.044, 0.6, 0.045);
+        box(dark, face + s * 0.015, 0.93, z + 0.33, 0.07, 0.067, 0.32);
+        for (let k = 0; k < 3; k++)
+          box(dark, face + s * 0.01, 0.22 + k * 0.08, z, 0.034, 0.034, 0.78);
+        box(orange, face, 2.47, z, 0.2, 0.11, 1.04);
+        box(0xffdd8e, face + s * 0.065, 2.39, z, 0.15, 0.09, 0.9);
+        stencil(
+          x < 0 ? "A  /  17" : "B  /  17",
+          x + s * (w / 2 + 0.17),
+          3.06,
+          z,
+          3.6,
+          (s * Math.PI) / 2,
+        );
       }
       box(dark, x, h - 0.09, z, w + 0.4, 0.18, d + 0.4);
       roof(h, 0.51);
@@ -199,6 +232,43 @@ export function buildOutpost(scene, sky) {
     for (const s of [-1, 1]) {
       box(dark, x + s * w * 0.35, h / 2, z, 0.105, h, d + 0.105);
       box(dark, x, h / 2, z + s * d * 0.35, w + 0.105, h, 0.105);
+      for (const t of [-1, 1]) {
+        const tx = x + t * w * 0.35,
+          tz = z + s * d * 0.35;
+        box(steel, tx, h * 0.59, z + s * (d / 2 + 0.066), 0.21, 0.24, 0.055);
+        box(dark, tx, h * 0.59, z + s * (d / 2 + 0.096), 0.132, 0.155, 0.022);
+        box(steel, x + t * (w / 2 + 0.066), h * 0.59, tz, 0.055, 0.24, 0.21);
+        box(dark, x + t * (w / 2 + 0.096), h * 0.59, tz, 0.022, 0.155, 0.132);
+        box(
+          steel,
+          x + t * (w / 2 - 0.065),
+          h * 0.51,
+          z + s * (d / 2 - 0.042),
+          0.174,
+          h - 0.19,
+          0.154,
+        );
+      }
+      for (let k = 0; k < 4; k++) {
+        box(
+          0x3a3229,
+          x - 0.158 + k * 0.086,
+          h * 0.64,
+          z + s * (d / 2 + 0.049),
+          k === 0 ? 0.072 : 0.038,
+          0.122,
+          0.016,
+        );
+        box(
+          0x3a3229,
+          x + s * (w / 2 + 0.049),
+          h * 0.64,
+          z - 0.158 + k * 0.086,
+          0.016,
+          0.122,
+          k === 0 ? 0.072 : 0.038,
+        );
+      }
       box(0xe2aa4b, x, h * 0.63, z + s * (d / 2 + 0.015), 0.48, 0.28, 0.05);
       box(0xe2aa4b, x + s * (w / 2 + 0.015), h * 0.63, z, 0.05, 0.28, 0.48);
       for (let i = 0; i < 4; i++)
@@ -261,30 +331,9 @@ export function buildOutpost(scene, sky) {
       }
       for (const y of [1.8, 2.18, 2.59])
         border(steel, 0, y, sign * 24.16, 48, 0.024, 0.024);
-      for (let i = 0; i < 50; i++) {
-        const off = rand() * 72 - 36,
-          j = sign * (27 + rand() * 12),
-          x = swap ? j : off,
-          z = swap ? off : j;
-        const h = 3 + rand() ** 2 * 8;
-        pole(0x493f3a, [x, -0.1, z], [x, h * 0.69, z], 0.15);
-        for (let n = 0; n < 4; n++) {
-          const y = h * (0.3 + n * 0.17),
-            r = h * (0.235 - n * 0.038),
-            c = 0x1e4044;
-          put(new T.ConeGeometry(r, h * 0.43, 7), c, x, y, z, n);
-          put(
-            new T.ConeGeometry(r * 0.92, h * 0.405, 7),
-            ice,
-            x,
-            y + h * 0.05,
-            z,
-            n,
-          );
-        }
-      }
     }
   }
+  forest(scene, rand);
   for (const [x, z] of [
     [3, -26],
     [-25, 7],
@@ -375,10 +424,7 @@ export function buildOutpost(scene, sky) {
   scene.add(floor);
   const geometry = mergeGeometries(parts);
   parts.forEach((g) => g.dispose());
-  const mesh = new T.Mesh(
-    geometry,
-    new T.MeshLambertMaterial({ vertexColors: true }),
-  );
+  const mesh = new T.Mesh(geometry, patina(geometry, rand));
   mesh.castShadow = mesh.receiveShadow = true;
   scene.add(mesh);
   sky.wrapS = T.MirroredRepeatWrapping;
@@ -400,7 +446,9 @@ export function buildOutpost(scene, sky) {
     map: sky,
     fog: false,
   });
+  const blow = (skyMat.userData.blow = { value: 0 });
   skyMat.onBeforeCompile = (s) => {
+    s.uniforms.blow = blow;
     s.vertexShader =
       "varying float elevation;\n" +
       s.vertexShader.replace(
@@ -408,10 +456,10 @@ export function buildOutpost(scene, sky) {
         "#include <begin_vertex>\nelevation=position.y/117.;",
       );
     s.fragmentShader =
-      "varying float elevation;\n" +
+      "uniform float blow; varying float elevation;\n" +
       s.fragmentShader.replace(
         "#include <map_fragment>",
-        "#include <map_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.051,.103)*diffuse,smoothstep(.47,.68,elevation));",
+        "#include <map_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.051,.103)*diffuse,smoothstep(.47,.68,elevation)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.474,.61,.737),blow*(1.-.35*smoothstep(.05,1.,elevation)));",
       );
   };
   const shell = new T.Mesh(dome, skyMat);

@@ -1,8 +1,10 @@
 import "./hud.css";
 import { GUNS } from "./arena/map.js";
 import "./portrait.css";
+import { prefs, remember, buzz } from "./preferences.js";
 import {
   createIcons,
+  Settings,
   Volume2,
   VolumeX,
   Maximize,
@@ -49,6 +51,7 @@ const app = $("app"),
   fx = $("fx");
 const field = new Field(video, fx, $("field"));
 const icons = {
+  Settings,
   Volume2,
   VolumeX,
   Maximize,
@@ -231,7 +234,7 @@ function loadout() {
   ).join("");
   dialog(
     "Loadout",
-    "<p>Choose your weapon for the global arena. Camera duels use the same Kestrel for both players.</p>" +
+    '<div id="inspect">Loading model…</div>' +
       rows +
       action(
         "arena",
@@ -243,6 +246,14 @@ function loadout() {
         : ""),
     "SPITI RELAY / ARMOURY",
   );
+  const mount = $("inspect");
+  import("./rifle.js")
+    .then((m) => {
+      if (mount.isConnected && !overlay.hidden) m.inspectWeapon(mount, gun);
+    })
+    .catch(() => {
+      mount.hidden = true;
+    });
 }
 async function playArena(offline = false) {
   show("deploy");
@@ -394,6 +405,7 @@ function packet(m) {
     } else if (["tag", "down"].includes(e.hit)) {
       field.hurt = t;
       sound("incoming");
+      buzz("hurt");
       if (e.hit === "down") {
         field.aim = false;
         firing = false;
@@ -522,6 +534,20 @@ function updatePreview() {
   panel.hidden = false;
   refresh();
 }
+function decisionExample() {
+  const block = r?.audit.block;
+  if (!block || !block.shot || !block.guard) return "";
+  const who = block.seat === seat ? "YOUR SHOT" : "RIVAL SHOT";
+  return (
+    '<div class="ruling"><div class="label">' +
+    who +
+    " · " +
+    ((block.at - r.start) * 0.001).toFixed(2) +
+    's</div><div class="line"><span>FIRE</span><b>ALLOW</b></div><div class="line"><span>HIT</span><b class="denied">DENY</b></div><p>The shot used one round. ' +
+    (block.shield ? "Thermal pulse" : "Respawn protection") +
+    " blocked the hit, so health stayed the same.</p></div>"
+  );
+}
 function results() {
   cam?.stream?.getVideoTracks().forEach((track) => (track.enabled = false));
   firing = false;
@@ -566,6 +592,7 @@ function results() {
     " allowed, " +
     r.audit.deny +
     " denied.</p>" +
+    decisionExample() +
     r.audit.recent
       .map(
         (a) =>
@@ -622,7 +649,7 @@ if (
 function help() {
   dialog(
     "Field manual",
-    "<p><strong>Global arena.</strong> Move with your left thumb and swipe to look. Hold fire and drag to aim. Reach 12 eliminations or lead at the bell. Bots fill empty slots. Pulse reveals rivals on radar. Stay close to the orange relay to recharge faster.</p><p><strong>01 &nbsp; Pair up.</strong> Create a duel and share the code. Use two phones in the same clear space. Play only with a consenting friend. Stand still and face each other.</p><p><strong>02 &nbsp; Aim at the torso.</strong> Turn your phone to aim. Hold fire when the reticle turns orange. Tap Aim to zoom. Six hits eliminate a rival. First to three eliminations or the lead at 90 seconds wins.</p><p><strong>03 &nbsp; Time your pulse.</strong> Each whiteout dims visibility. Pulse clears the storm, highlights the torso for 4.7 seconds and blocks incoming hits for 1.25 seconds. Recharges in 14 seconds.</p><p>Desktop &nbsp; WASD / move · Arrows / look · Space / fire · E / aim · R / reload · Q / pulse · Esc / menu</p>" +
+    "<p><strong>Global arena.</strong> Move with the stick and swipe to look. Hold fire and drag to aim. Reach 12 eliminations or lead at the bell. Bots fill empty slots. Pulse reveals rivals on radar. Stay close to the orange relay to recharge faster.</p><p><strong>01 &nbsp; Pair up.</strong> Create a duel and share the code. Use two phones in the same clear space. Play only with a consenting friend. Stand still and face each other.</p><p><strong>02 &nbsp; Aim at the torso.</strong> Turn your phone to aim. Hold fire when the reticle turns orange. Tap Aim to zoom. Six hits eliminate a rival. First to three eliminations or the lead at 90 seconds wins.</p><p><strong>03 &nbsp; Time your pulse.</strong> Each whiteout dims visibility. Pulse clears the storm, highlights the torso for 4.7 seconds and blocks incoming hits for 1.25 seconds. Recharges in 14 seconds.</p><p>Desktop &nbsp; WASD / move · Arrows / look · Space / fire · E / aim · R / reload · Q / pulse · Esc / menu</p>" +
       action("dismiss", "Understood", "shield-check"),
   );
 }
@@ -633,10 +660,75 @@ function credits() {
     "WHITEOUT / CREDITS",
   );
 }
+function settings() {
+  const rows = [
+    ["left", "Left-handed fire"],
+    ["low", "Battery saver"],
+    ["quiet", "Reduce motion and flashes"],
+    ...(navigator.vibrate ? [["haptic", "Vibration"]] : []),
+  ]
+    .map(
+      ([key, name]) =>
+        '<label class="setting">' +
+        name +
+        '<input type="checkbox" data-pref="' +
+        key +
+        '" ' +
+        (prefs[key] ? "checked" : "") +
+        "></label>",
+    )
+    .join("");
+  const sens = [65, 85, 100, 120, 145]
+    .map(
+      (n) =>
+        "<option " +
+        (prefs.sensitivity === n ? "selected" : "") +
+        ' value="' +
+        n +
+        '">' +
+        n +
+        "%</option>",
+    )
+    .join("");
+  const active = screen === "playing" || arena;
+  dialog(
+    "Settings",
+    '<label class="setting">Arena sensitivity<select data-pref="sensitivity">' +
+      sens +
+      "</select></label>" +
+      rows +
+      '<p class="preferenceNote">Saved on this device. Battery saver lowers the 3D resolution.</p>' +
+      (!active
+        ? action(
+            "fullscreen",
+            document.fullscreenElement ? "Exit full screen" : "Full screen",
+            "maximize",
+            false,
+          )
+        : "") +
+      action(active ? "exit" : "dismiss", "Done", "check"),
+    "HEISENET / CONTROLS",
+  );
+}
+overlay.addEventListener("change", (e) => {
+  const box = e.target,
+    key = box.dataset.pref;
+  if (!key || !Object.hasOwn(prefs, key)) return;
+  prefs[key] = key === "sensitivity" ? Number(box.value) : box.checked;
+  remember();
+  sound("tap");
+  if (key === "haptic") buzz("down");
+});
 function gameMenu() {
   dialog(
     "In match",
-    (arena ? arena.status() : "") +
+    (arena
+      ? arena.status()
+      : decisionExample()
+        ? "<details><summary>AWS Cedar · blocked shot</summary>" +
+          decisionExample() +
+          "</details>"
+        : "") +
       "<p>The match clock keeps running.</p>" +
       action("dismiss", "Return", "arrow-right") +
       action(
@@ -645,11 +737,14 @@ function gameMenu() {
         muted ? "volume-x" : "volume-2",
         false,
       ) +
+      action("settings", "Settings", "settings", false) +
       action("back", "Leave match", "log-out", false),
   );
 }
 function toggleSound() {
   muted = !muted;
+  prefs.muted = muted;
+  remember();
   setMuted(muted);
   const btn = document.querySelector(".tools [data-act=sound]");
   btn.setAttribute("aria-label", muted ? "Enable audio" : "Mute audio");
@@ -724,6 +819,7 @@ const acts = {
   exit: gameMenu,
   sound: toggleSound,
   fullscreen,
+  settings,
 };
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-act]");
@@ -757,6 +853,7 @@ function fire(t) {
   field.recoil = Math.min(1.6, field.recoil + 1);
   repeatAt = t + 142;
   sound("shot");
+  buzz();
 }
 function press(id) {
   if (!canPlay()) return;
@@ -804,6 +901,11 @@ document.addEventListener("contextmenu", (e) => {
 window.addEventListener("blur", () => (firing = false));
 document.addEventListener("visibilitychange", () => {
   firing = false;
+  if (arena && !document.hidden) wake();
+  if (["preview", "playing"].includes(screen))
+    cam?.stream
+      ?.getVideoTracks()
+      .forEach((track) => (track.enabled = !document.hidden));
   if (!document.hidden && ["preview", "playing"].includes(screen)) {
     if (cam) video.play().catch(() => {});
     wake();
@@ -967,11 +1069,12 @@ function frame(t) {
   else {
     if (dt < 32) return;
     const c = context(fx, w, h);
-    if (!matchMedia("(prefers-reduced-motion:reduce)").matches)
+    if (!prefs.quiet && !matchMedia("(prefers-reduced-motion:reduce)").matches)
       snowfall(c, w, h, t, 0, true);
   }
   lastTime = t;
 }
+if (prefs.muted) toggleSound();
 refresh();
 const code = location.hash.split("#join=")[1];
 if (validCode(code)) joinForm(code);
