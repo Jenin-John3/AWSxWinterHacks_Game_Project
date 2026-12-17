@@ -1,5 +1,8 @@
 node_modules/
 dist/
+dist-edge/
+.cloudflare/
+.wrangler/
 .env*
 *.log
 *.key

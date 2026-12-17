@@ -26,6 +26,14 @@ export class Link {
   }
   open() {
     const url = new URL("/match", location.href);
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const code =
+      this.command.code ||
+      Array.from(
+        crypto.getRandomValues(new Uint8Array(6)),
+        (n) => alphabet[n % 32],
+      ).join("");
+    url.searchParams.set("room", code);
     url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const ws = (this.ws = new WebSocket(url));
     const timeout = setTimeout(() => {
