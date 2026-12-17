@@ -1,5 +1,5 @@
 // End-to-end test for two independent portrait phone contexts.
-// Set WHITEOUT_URL to exercise the deployed Worker instead of localhost.
+// Set WHITEOUT_URL to exercise a hosted frontend.
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -91,6 +91,11 @@ try {
     "did not share a live outpost",
   );
   assert.equal(a.host, b.host);
+  if (process.env.WHITEOUT_MATCH_URL)
+    assert.equal(
+      new URL(a.host).host,
+      new URL(process.env.WHITEOUT_MATCH_URL).host,
+    );
   assert.notEqual(a.index, b.index);
   assert.equal(a.me.gun, 1);
   assert.equal(b.me.gun, 2);

@@ -1,4 +1,5 @@
 import { Arena } from "./simulation.js";
+import { onlinePlay,socketFor } from "../endpoint.js";
 
 // One room per outpost. Fill the first available room so strangers meet.
 // Never move a live match between online and local simulations without notice.
@@ -13,7 +14,7 @@ export function openArena(gun, receive, notice, offline = false) {
     opened = false;
   let previous = "",
     lastSend = -1000;
-  const initiallyLocal = offline || navigator.onLine === false;
+  const initiallyLocal = offline || !onlinePlay();
   function practice(reason) {
     clearInterval(watchdog);
     const old = socket;
@@ -28,8 +29,7 @@ export function openArena(gun, receive, notice, offline = false) {
   }
   function connect(room) {
     if (room >= 8) return practice("All rooms are full.");
-    const url = new URL("/arena/" + room + "/" + gun, location.origin);
-    url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    const url = socketFor("/arena/" + room + "/" + gun);
     const ws = (socket = new WebSocket(url));
     lastPacket = performance.now();
     ws.onmessage = ({ data }) => {

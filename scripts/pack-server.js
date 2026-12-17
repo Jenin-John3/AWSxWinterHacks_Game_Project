@@ -44,6 +44,7 @@ const files = {
 };
 for (const rel of [
   "server/index.js",
+  "server/origins.js",
   "server/game.js",
   "server/arena.js",
   "server/referee.js",

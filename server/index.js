@@ -1,5 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { createServer } from "node:http";
+import { acceptsClient, clientOrigins } from "./origins.js";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { join, extname } from "node:path";
@@ -62,7 +63,11 @@ function send(ws, obj) {
 const fail = (ws, error) => send(ws, { error });
 
 // Only compiled files are served. Rooms and reconnect credentials live in RAM.
-export function createGameServer({ grace = 25000 } = {}) {
+export function createGameServer({
+  grace = 25000,
+  origins = process.env.WHITEOUT_CLIENT_ORIGINS,
+} = {}) {
+  const allowed = clientOrigins(origins);
   const rooms = new Map(),
     assets = files();
   const server = createServer((req, res) => {
@@ -108,15 +113,9 @@ export function createGameServer({ grace = 25000 } = {}) {
   });
   const arenas = new Map();
   server.on("upgrade", (req, socket, head) => {
-    let host;
-    try {
-      host = new URL(req.headers.origin).host;
-    } catch {
-      return socket.destroy();
-    }
     if (
       !/^\/(match|arena\/[0-7]\/[012])(?:\?room=[A-Z2-9]{6})?$/.test(req.url) ||
-      host !== req.headers.host ||
+      !acceptsClient(req.headers, allowed) ||
       wss.clients.size >= 128
     )
       return socket.destroy();

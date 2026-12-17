@@ -59,6 +59,7 @@ const browser = await chromium.launch({
   ],
 });
 const failures = [];
+const expectedSocket = new URL(process.env.WHITEOUT_MATCH_URL || url).host;
 const action = (page, id) =>
   page
     .locator('[data-act="' + id + '"]:visible')
@@ -79,7 +80,9 @@ async function player(width, height) {
     )
       failures.push("Unexpected HTTP request: " + req.url());
   });
-  p.on("websocket", (ws) =>
+  p.on("websocket", (ws) => {
+    if (new URL(ws.url()).host !== expectedSocket)
+      failures.push("Unapproved match host");
     ws.on("framesent", (e) => {
       const data = JSON.parse(e.payload);
       if (
@@ -88,8 +91,8 @@ async function player(width, height) {
         )
       )
         failures.push("Unexpected outbound field");
-    }),
-  );
+    });
+  });
   p.setDefaultTimeout(20000);
   return p;
 }
@@ -99,6 +102,7 @@ try {
   await a.goto(url);
   await action(a, "host");
   const code = await a.innerText(".code");
+  await a.locator("#qr[src]").evaluate((el) => el.decode());
   await b.goto(url + "#join=" + code);
   await action(b, "submit");
   await Promise.all([a.waitForSelector(".line"), b.waitForSelector(".line")]);

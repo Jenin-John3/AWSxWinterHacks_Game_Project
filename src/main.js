@@ -36,6 +36,7 @@ import QRCode from "qrcode";
 import { Field, context, snowfall, preloadRange } from "./field.js";
 import { Camera } from "./camera.js";
 import { Link } from "./network.js";
+import { onlinePlay, practiceOnly } from "./endpoint.js";
 import { rules as R, phase, loaded } from "./rules.js";
 import { project, onTarget } from "./pose.js";
 import { unlock, sound, wind, setMuted } from "./audio.js";
@@ -236,12 +237,8 @@ function loadout() {
     "Loadout",
     '<div id="inspect">Loading model…</div>' +
       rows +
-      action(
-        "arena",
-        navigator.onLine ? "Global arena" : "Local arena",
-        "globe",
-      ) +
-      (navigator.onLine
+      action("arena", onlinePlay() ? "Global arena" : "Local arena", "globe") +
+      (onlinePlay()
         ? '<button class="plain" data-act="practice">Practise offline with bots</button>'
         : ""),
     "SPITI RELAY / ARMOURY",
@@ -260,7 +257,7 @@ async function playArena(offline = false) {
   const key = ++launch;
   sheet(
     panel,
-    "GLOBAL ARENA / NO CAMERA",
+    offline ? "LOCAL ARENA / BOT PRACTICE" : "GLOBAL ARENA / NO CAMERA",
     "Spiti Relay",
     "<p>Preparing the mountain outpost…</p><div class='progress'></div>",
   );
@@ -320,6 +317,7 @@ function joinForm(code = "") {
   if (!code) $("code").focus();
 }
 function connect(command) {
+  if (practiceOnly) return toast("This preview has local practice only.");
   if (!navigator.onLine)
     return toast(
       "Connect to the internet to use this mode. Local arena is available offline.",
@@ -624,12 +622,15 @@ function results() {
   );
 }
 function updateConnection() {
-  $("arenaLabel").innerHTML = navigator.onLine
+  if (practiceOnly)
+    menu.querySelector(".tagline").textContent =
+      "Practice preview · Multiplayer unavailable";
+  $("arenaLabel").innerHTML = onlinePlay()
     ? "Global arena<small>Quick play · No camera</small>"
     : "Local arena<small>Offline · Bot practice</small>";
   for (const k of ["host", "join", "range", "solo"]) {
     const b = menu.querySelector('[data-act="' + k + '"]');
-    b.disabled = !navigator.onLine;
+    b.disabled = !onlinePlay();
   }
 }
 for (const e of ["online", "offline"])
@@ -776,7 +777,7 @@ async function copy() {
   }
 }
 const acts = {
-  arena: () => playArena(!navigator.onLine),
+  arena: () => playArena(!onlinePlay()),
   practice: () => playArena(true),
   loadout,
   ...Object.fromEntries(
@@ -1077,5 +1078,5 @@ function frame(t) {
 if (prefs.muted) toggleSound();
 refresh();
 const code = location.hash.split("#join=")[1];
-if (validCode(code)) joinForm(code);
+if (validCode(code) && !practiceOnly) joinForm(code);
 requestAnimationFrame(frame);

@@ -1,3 +1,4 @@
+import { socketFor } from "./endpoint.js";
 // Estimate server time from the shortest recent ping to avoid countdown drift.
 export class Link {
   constructor(command, packet, status, error) {
@@ -25,7 +26,7 @@ export class Link {
     this.send({ action: "ping", time: Date.now() });
   }
   open() {
-    const url = new URL("/match", location.href);
+    const url = socketFor("/match");
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const code =
       this.command.code ||
@@ -34,7 +35,6 @@ export class Link {
         (n) => alphabet[n % 32],
       ).join("");
     url.searchParams.set("room", code);
-    url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const ws = (this.ws = new WebSocket(url));
     const timeout = setTimeout(() => {
       if (ws.readyState !== 1) ws.close();

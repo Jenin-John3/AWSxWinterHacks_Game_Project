@@ -15,7 +15,7 @@ if (local) {
 const origin = new URL(
   process.env.WHITEOUT_URL ?? "http://127.0.0.1:" + local.address().port,
 ).origin;
-const url = new URL("/match", origin);
+const url = new URL("/match", process.env.WHITEOUT_MATCH_URL || origin);
 url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 let code = Array.from({ length: 6 }, () => chars[randomInt(chars.length)]).join(
