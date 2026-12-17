@@ -1,0 +1,160 @@
+export class Camera {
+  constructor(video) {
+    this.video = video;
+    this.reset();
+  }
+  reset() {
+    this.poses = [];
+    this.at = -Infinity;
+    this.busy = false;
+    this.last = -Infinity;
+    this.lastVideo = -1;
+  }
+  async open(front = false) {
+    this.front = front;
+    if (!window.isSecureContext)
+      throw Error(
+        "Camera needs HTTPS. Open the secure link in Safari or Chrome.",
+      );
+    if (!navigator.mediaDevices?.getUserMedia)
+      throw Error(
+        "Camera unavailable. Open in Safari or Chrome, or use the range.",
+      );
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: front ? "user" : "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 30 },
+        },
+        audio: false,
+      });
+      if (this.stopped) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      this.stream = stream;
+      this.video.srcObject = stream;
+      const [track] = stream.getVideoTracks();
+      this.mirror =
+        (track.getSettings().facingMode || (front ? "user" : "environment")) ===
+        "user";
+      this.video.style.setProperty("--mirror", this.mirror ? -1 : 1);
+      await this.video.play();
+      this.reset();
+    } catch (e) {
+      if (e.name === "NotAllowedError")
+        throw Error("Allow camera access in site settings, then retry.");
+      if (e.name === "NotFoundError")
+        throw Error("No camera found. Try a phone or play the range.");
+      throw Error(
+        "Could not start the camera. Close other camera apps and retry.",
+      );
+    }
+  }
+  async load() {
+    if (typeof OffscreenCanvas !== "undefined" && window.createImageBitmap) {
+      try {
+        await new Promise((resolve, reject) => {
+          const worker = (this.worker = new Worker(
+            new URL("./pose-worker.js", import.meta.url),
+            { type: "module" },
+          ));
+          const timeout = setTimeout(
+            () => reject(Error("Detector timeout")),
+            30000,
+          );
+          this.abort = () => {
+            clearTimeout(timeout);
+            reject(Error("Cancelled"));
+          };
+          worker.onerror = (e) => {
+            e.preventDefault();
+            clearTimeout(timeout);
+            reject(Error(e.message));
+          };
+          worker.onmessage = ({ data }) => {
+            clearTimeout(timeout);
+            if (data.error) reject(Error(data.error));
+            if (data.ready) resolve();
+          };
+          worker.postMessage({});
+        });
+        this.worker.onmessage = ({ data }) => {
+          if (data.error) {
+            this.fallback().catch(() => {});
+            return;
+          }
+          this.receive(data.landmarks, data.time);
+        };
+        this.worker.onerror = () => this.fallback().catch(() => {});
+        return;
+      } catch (e) {
+        if (this.stopped) return;
+        console.warn("Using main-thread detector.", e);
+      }
+    }
+    await this.fallback();
+  }
+  async fallback() {
+    this.worker?.terminate();
+    this.worker = null;
+    this.busy = false;
+    if (this.stopped) return;
+    try {
+      const { loadDetector } = await import("./vision.js");
+      this.detector = await loadDetector();
+      if (this.stopped) this.detector.close();
+    } catch (e) {
+      console.warn(e);
+      this.failure = "Tracking unavailable. Check your connection and retry.";
+      throw Error(this.failure);
+    }
+  }
+  receive(poses, time) {
+    this.poses = poses;
+    this.at = time;
+    this.busy = false;
+  }
+  async sample(now) {
+    const v = this.video;
+    if (
+      this.stopped ||
+      this.busy ||
+      v.readyState < 2 ||
+      now - this.last < (this.worker ? 60 : 95) ||
+      this.lastVideo === v.currentTime
+    )
+      return;
+    this.busy = true;
+    this.last = now;
+    this.lastVideo = v.currentTime;
+    try {
+      if (this.worker) {
+        const frame = await createImageBitmap(v);
+        if (!this.worker || this.stopped) {
+          frame.close();
+          return;
+        }
+        this.worker.postMessage({ frame, time: now }, [frame]);
+      } else if (this.detector) {
+        this.receive(this.detector.detectForVideo(v, now).landmarks, now);
+      } else this.busy = false;
+    } catch (e) {
+      this.busy = false;
+      if (this.worker) await this.fallback().catch(() => {});
+      else this.failure = "Tracking interrupted. Please reconnect your camera.";
+    }
+  }
+  shutdown() {
+    this.stopped = true;
+    this.abort?.();
+    this.worker?.terminate();
+    this.worker = null;
+    this.detector?.close();
+    this.stream?.getTracks().forEach((t) => t.stop());
+    if (this.video.srcObject === this.stream) this.video.srcObject = null;
+    this.reset();
+  }
+}

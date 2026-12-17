@@ -12,7 +12,9 @@
     "test": "node --test tests/*.test.js",
     "build": "vite build",
     "dev": "vite --host 127.0.0.1",
-    "setup": "node scripts/setup.js"
+    "setup": "node scripts/setup.js",
+    "prebuild": "node scripts/setup.js",
+    "predev": "node scripts/setup.js"
   },
   "dependencies": {
     "@cedar-policy/cedar-wasm": "4.16.0",
