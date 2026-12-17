@@ -6,6 +6,8 @@ import { join, extname } from "node:path";
 import { randomBytes, randomInt } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { act, room, engine } from "./game.js";
+import { ArenaHost } from "./arena.js";
+import { authorize } from "./game.js";
 import { modes } from "../src/rules.js";
 
 const types = {
@@ -17,6 +19,10 @@ const types = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".wasm": "application/wasm",
+  ".glb": "model/gltf-binary",
+  ".xml": "application/xml",
+  ".webmanifest": "application/manifest+json",
+  ".json": "application/json",
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".mp3": "audio/mpeg",
@@ -99,6 +105,7 @@ export function createGameServer({ grace = 25000 } = {}) {
     maxPayload: 512,
     perMessageDeflate: false,
   });
+  const arenas = new Map();
   server.on("upgrade", (req, socket, head) => {
     let host;
     try {
@@ -107,12 +114,27 @@ export function createGameServer({ grace = 25000 } = {}) {
       return socket.destroy();
     }
     if (
-      req.url !== "/match" ||
+      !/^\/(match|arena\/[0-7]\/[012])(?:\?room=[A-Z2-9]{6})?$/.test(req.url) ||
       host !== req.headers.host ||
       wss.clients.size >= 128
     )
       return socket.destroy();
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws));
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      if (req.url.startsWith("/arena/")) {
+        const [, , number, gun] = req.url.split("/");
+        if (!arenas.has(number))
+          arenas.set(number, new ArenaHost({ room, engine, authorize }));
+        const host = arenas.get(number);
+        ws.on("message", (data, binary) =>
+          host.read(ws, binary ? null : data.toString()),
+        );
+        ws.on("close", () => host.remove(ws));
+        ws.on("error", () => host.remove(ws));
+        host.add(ws, Number(gun));
+        return;
+      }
+      wss.emit("connection", ws);
+    });
   });
   function broadcast(match, event) {
     const now = Date.now();
