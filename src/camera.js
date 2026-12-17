@@ -59,7 +59,7 @@ export class Camera {
         await new Promise((resolve, reject) => {
           const worker = (this.worker = new Worker(
             new URL("./pose-worker.js", import.meta.url),
-            { type: "module" },
+            { type: "classic" },
           ));
           const timeout = setTimeout(
             () => reject(Error("Detector timeout")),
