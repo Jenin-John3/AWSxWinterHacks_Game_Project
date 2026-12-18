@@ -1,0 +1,323 @@
+// Winter Akhada — Team Heisenet. The Android player, desktop client and
+// WebAssembly referee compile this same fixed-step simulation. No system clock,
+// heap, input history or platform RNG. One active ring per instance.
+#if defined(_WIN32)
+#define API extern "C" __declspec(dllexport)
+#else
+#define API extern "C" __attribute__((visibility("default")))
+#endif
+
+namespace Akhada {
+constexpr int Hz=60, Bell=75*Hz, Overtime=10*Hz;
+constexpr float Radius=3.0f, Spacing=1.01f, Dt=1.0f/Hz;
+enum Move { Free, Punch, Kick, Grab, Slam, Hold, Held, Launch, Thrown,
+            Hit, Down, Rise, Guard, Block, Break, Finish, Finished, Win, Lose, Draw };
+enum Event { None, Connect, Boot, Catch, Crash, Tumble, Escape, Parry, Miss, Knockout };
+struct Vector {
+    float x,z;
+    Vector operator+(Vector a)const{return {x+a.x,z+a.z};}
+    Vector operator-(Vector a)const{return {x-a.x,z-a.z};}
+    Vector operator*(float s)const{return {x*s,z*s};}
+    float dot(Vector a)const{return x*a.x+z*a.z;}
+    float size()const{return __builtin_sqrtf(dot(*this));}
+    Vector unit()const{float d=size(); return d>0.00001f? *this*(1.0f/d):Vector{0,0};}
+    Vector limit(float cap)const{return dot(*this)>cap*cap?unit()*cap:*this;}
+};
+static float clamp(float v,float lo,float hi){return v<lo?lo:v>hi?hi:v;}
+struct Input { Vector dir; int button; };
+struct Fighter {
+    Vector pos,vel,face;
+    float health,energy;
+    int state,age,length,combo,comboExpiry,queued,ttl,chain,hits,damage,streak;
+    int event,serial,impact,immune,regenDelay,guardDelay,lastMove,repeat,aiNext,aiDecision;
+    bool warm,ice;
+    void act(int m,int ticks){
+        state=m; age=0; length=ticks;
+        if(m!=Free && m!=Guard){queued=0;ttl=0;}
+    }
+    void sound(int e,int power=0){event=e; serial++;impact=power;}
+    void spend(float n){energy=clamp(energy-n,0,100);regenDelay=28;}
+    bool mobile()const{return state==Free || state==Guard;}
+    bool vulnerable()const{
+        return !immune && (mobile() || (state>=Punch && state<=Slam) || state==Hit || state==Block);
+    }
+};
+static Fighter f[2];
+static int tick, verdict, sudden;
+static unsigned randomState;
+static int firstHeat;
+static Vector heat, ice[2];
+static float frost;
+static float out[64];
+static unsigned rnd(unsigned n){
+    randomState^=randomState<<13; randomState^=randomState>>17; randomState^=randomState<<5;
+    return randomState%n;
+}
+static Vector separation(int i){
+    Vector d=f[1-i].pos-f[i].pos;
+    return d.size()>.00001f ? d.unit():Vector{i? -1.f:1.f,0};
+}
+static void climate(){
+    // The chai brazier moves a quarter turn every 12.5 s. Its next stop
+    // is signalled on the mat by the client.
+    const Vector stops[4]={{0,2.12f},{2.12f,0},{0,-2.12f},{-2.12f,0}};
+    heat=stops[(firstHeat+tick/750)%4];
+    frost=clamp(.32f+tick*.000268f,.32f,1.52f);
+    if(tick>=Bell-15*Hz) frost+=.36f;
+    ice[0]={-1.01f,-.89f};ice[1]={1.01f,.89f};
+    for(auto& p:f){
+        p.warm=(p.pos-heat).size()<.84f;
+        p.ice=!p.warm && ((p.pos-ice[0]).size()<frost || (p.pos-ice[1]).size()<frost);
+    }
+}
+static void expose(){
+    out[0]=float(tick);out[1]=float(verdict);
+    out[2]=float(Bell+sudden*Overtime-tick);out[3]=float(sudden);
+    out[4]=heat.x;out[5]=heat.z;out[6]=frost;out[7]=float(750-tick%750);
+    for(int i=0;i<2;i++){
+        const Fighter& p=f[i];
+        float *s=out+8+i*24;
+        s[0]=p.pos.x;s[1]=p.pos.z;s[2]=p.vel.x;s[3]=p.vel.z;
+        s[4]=p.face.x;s[5]=p.face.z;s[6]=p.health;s[7]=p.energy;
+        s[8]=float(p.state);s[9]=float(p.age);s[10]=float(p.length);
+        s[11]=float(p.combo);s[12]=float(p.event);s[13]=float(p.serial);
+        s[14]=float(p.impact);s[15]=p.warm?1:0;s[16]=p.ice?1:0;s[17]=float(p.hits);
+        s[18]=float(p.damage);s[19]=float(p.chain);s[20]=float(p.immune);s[21]=float(p.streak);
+        s[22]=float(p.queued);s[23]=float(p.regenDelay);
+    }
+    out[56]=ice[0].x;out[57]=ice[0].z;out[58]=ice[1].x;out[59]=ice[1].z;
+    out[60]=float(Hz);out[61]=float(Bell);out[62]=Radius;out[63]=Spacing;
+}
+static Input bot(int side){
+    Fighter& p=f[side];const Fighter& other=f[1-side];
+    int &aiNext=p.aiNext,&aiDecision=p.aiDecision;
+    Vector to=separation(side);
+    float d=(other.pos-p.pos).size();
+    int button=0;
+    if(tick>=aiNext){
+        aiDecision=int(rnd(100));
+        aiNext=tick+11+int(rnd(16));
+        if(p.state==Held && p.age>6 && aiDecision<40) button=3;
+        else if(p.state==Hold && p.age>9) button=p.energy>=20 && aiDecision<70?4:2;
+        else if(p.mobile() && d<1.78f && p.energy>12){
+            if(d>1.47f)button=aiDecision<72?2:0;
+            else if(other.state==Guard || other.state==Block)button=3;
+            else if(p.combo>=2)button=2;
+            else button=aiDecision<40?1:aiDecision<59?2:aiDecision<80?3:aiDecision<92?4:0;
+        }
+    }
+    if(p.energy<26 && d>1.45f)return {(heat-p.pos).unit()*.72f,button};
+    if(other.state==Slam && other.age>9 && aiDecision<62)return {to*(-.77f),button};
+    if(p.energy<22 || (d<1.55f && aiDecision>=82))return {to*(-.66f),button};
+    Vector orbit=Vector{-to.z,to.x}*((aiDecision&1)?.22f:-.22f);
+    return {d>1.17f? (to+orbit).unit()*(d>2.4f?.96f:.65f):orbit,button};
+}
+static void endMove(Fighter& p){
+    if(++p.age < p.length || p.mobile())return;
+    switch(p.state){
+    case Down: p.act(Rise,22);p.immune=32;break;
+    case Rise: p.act(Free,0);break;
+    case Hold:case Held: p.act(Break,17);p.vel=p.face*-2.1f;break;
+    case Thrown:case Finished: p.act(Down,32);break;
+    default: p.act(Free,0);break;
+    }
+}
+static void move(Fighter& p,Input in){
+    if(p.comboExpiry>0 && --p.comboExpiry==0){p.combo=0;p.chain=0;p.repeat=0;}
+    if(p.immune>0)--p.immune;
+    if(p.regenDelay>0)--p.regenDelay;
+    if(p.guardDelay>0)--p.guardDelay;
+    if(p.ttl>0 && --p.ttl==0)p.queued=0;
+    if(in.button>=1 && in.button<=4 && (p.mobile() ||
+        (p.state>=Punch && p.state<=Slam && p.length-p.age<=8))){
+        p.queued=in.button;p.ttl=10;
+    }
+    if(p.mobile()){
+        Vector dir=in.dir.limit(1);
+        const bool back=dir.dot(p.face)<-.46f && !p.guardDelay && p.energy>2;
+        if(back && p.state!=Guard)p.act(Guard,0);
+        if(!back && p.state==Guard)p.act(Free,0);
+        const bool run=!back && dir.size()>.86f && p.energy>5;
+        float speed=back?1.74f:run?3.42f:2.52f;
+        p.vel=p.vel+(dir*speed-p.vel)*(p.ice?.052f:.31f);
+        if(run)p.energy-=2.8f*Dt;
+        int m=p.queued;
+        if(m){
+            static const float costs[]={0,11,19,14,28};
+            static const int frames[]={0,24,37,33,55};
+            const float price=costs[m]+(p.lastMove==m?clamp(p.repeat-1,0,4)*3:0);
+            if(p.energy>=price){
+                p.repeat=p.lastMove==m?p.repeat+1:1;
+                p.lastMove=m;p.comboExpiry=68;
+                p.spend(price);
+                p.act(m,frames[m]);
+                p.vel=p.vel*.29f+p.face*(m==Punch?1.42f:m==Slam?1.26f:1.f);
+            }else p.queued=0;
+        }
+    }else if(p.state==Hold || p.state==Held || p.state==Launch || p.state==Finish){
+        p.vel={0,0};
+    }else {
+        p.vel=p.vel*(p.state==Thrown || p.state==Finished?.968f:p.ice?.928f:.861f);
+    }
+    if(p.warm || (!p.regenDelay && (p.mobile() || p.state==Rise || p.state==Down))){
+        p.energy+=Dt*((p.regenDelay?0.f:12.f)+(p.warm?22.f:0.f));
+    }
+    p.energy=clamp(p.energy,0,100);
+    p.pos=(p.pos+p.vel*Dt).limit(Radius);
+}
+static void collide(){
+    // Correct once along the line between both centres. Project away from
+    // the boundary as a pair to keep even edge grabs from overlapping.
+    Vector n=separation(0);
+    float d=(f[1].pos-f[0].pos).size();
+    if(d<Spacing){
+        Vector mid=(f[0].pos+f[1].pos)*.5f;
+        float h=Spacing*.5f;
+        float a=mid.dot(n);Vector t=mid-n*a;
+        t=t.limit(__builtin_sqrtf(Radius*Radius-h*h));
+        float maxA=clamp(__builtin_sqrtf(clamp(Radius*Radius-t.dot(t),0,9))-h,0,Radius);
+        mid=t+n*clamp(a,-maxA,maxA);
+        f[0].pos=mid-n*h;f[1].pos=mid+n*h;
+    }
+    for(int i=0;i<2;i++){
+        Fighter& p=f[i];
+        if(p.pos.size()>=Radius-.001f){
+            Vector edge=p.pos.unit();
+            float force=p.vel.dot(edge);
+            if(force>0)p.vel=p.vel-edge*(force*1.28f);
+        }
+        if(p.mobile() || p.state==Hit || p.state==Hold || p.state==Held || p.state==Rise)
+            p.face=separation(i);
+    }
+}
+static void damage(Fighter& a,Fighter& b,int amount,float force,int recoil,int event){
+    int hp=(int)b.health;
+    if(amount>hp)amount=hp;
+    b.health-=float(amount);a.damage+=amount;
+    if(amount>0){a.hits++;a.streak++;b.streak=0;}
+    b.sound(b.health<=0?Knockout:event,amount);
+    b.vel=a.face*force;
+    if(recoil>0 && recoil<30)b.act(Hit,recoil);
+    if(recoil>=30)b.act(Down,recoil);
+    b.combo=0;b.chain=0;
+    b.guardDelay=10;
+}
+static void clinch(Input *in){
+    for(int i=0;i<2;i++){
+        Fighter &a=f[i],&b=f[1-i];
+        if(a.state==Hold){
+            int counter=in[1-i].button;
+            if(counter==Grab && a.age>=4 && a.age<=20 && b.energy>=9){
+                b.spend(9); b.sound(Escape);b.immune=16;
+                a.act(Break,26);b.act(Break,15);a.vel=a.face*-4;b.vel=b.face*-3;
+                return;
+            }
+            if(in[i].button==Slam || in[i].button==Kick || in[i].button==Punch)
+                a.queued=in[i].button;
+            if(a.age>=14 && a.queued){
+                bool heavy=a.queued==Slam && a.energy>=20;
+                bool finish=heavy && b.health<=30;
+                a.spend(heavy?20:6);
+                a.act(finish?Finish:Launch,finish?62:45);
+                b.act(finish?Finished:Thrown,finish?48:34);
+                a.chain=heavy?4:2;
+                return;
+            }
+        }else if(a.state==Launch || a.state==Finish){
+            bool special=a.state==Finish;
+            if(a.age==(special?39:26) && (b.state==Thrown || b.state==Finished)){
+                damage(a,b,special?30:a.chain==4?21:12,a.chain==4?2.8f:5.5f,0,a.chain==4?Crash:Tumble);
+                a.combo=0;
+            }
+        }
+    }
+}
+struct Contact {int m; bool hit,guard;};
+static Contact check(int i){
+    Fighter& p=f[i];Fighter& target=f[1-i];
+    static const int wind[]={0,8,15,12,26};
+    static const float reach[]={0,1.47f,1.84f,1.32f,1.49f};
+    int m=p.state;
+    if(m<Punch || m>Slam || p.age!=wind[m])return {};
+    bool ok=target.vulnerable() && (target.pos-p.pos).size()<=reach[m] && p.face.dot(separation(i))>.43f;
+    if(!ok){
+        p.sound(Miss);p.combo=0;p.chain=0;
+        return {m,false,false};
+    }
+    return {m,true,m!=Grab && target.state==Guard && target.energy>=9};
+}
+static void resolve(int i, Contact c){
+    if(!c.hit)return;
+    Fighter& p=f[i];Fighter& target=f[1-i];
+    if(c.guard){
+        bool perfect=target.age<=11;
+        target.spend(perfect?4:c.m==Slam?18:9);
+        target.act(Block,perfect?6:12);
+        target.vel=p.face*(perfect?.7f:1.9f);target.sound(Parry);
+        p.vel=p.face*-2.0f;p.combo=0;
+        if(perfect)p.act(Break,23);
+    }else if(c.m==Grab){
+        p.act(Hold,56);target.act(Held,56);target.sound(Catch);
+        p.face=separation(i);target.face=p.face*-1;
+        p.vel={0,0};target.vel={0,0};
+    }else if(c.m==Punch){
+        p.combo=p.combo>=2?1:p.combo+1;
+        p.comboExpiry=53;
+        damage(p,target,p.repeat>=3?3:p.combo==2?7:5,1.22f,12,Connect);
+    }else if(c.m==Kick){
+        bool chain=p.combo>=2;
+        damage(p,target,chain?16:p.repeat>=3?6:10,chain?7:4.6f,chain?31:18,Boot);
+        p.chain=chain?3:0;p.combo=0;p.comboExpiry=46;
+    }else{
+        damage(p,target,p.repeat>=3?10:16,4.6f,37,Crash);
+        p.combo=0;
+    }
+}
+static void fight(){
+    Contact a=check(0),b=check(1);
+    if(a.hit && b.hit){
+        // Simultaneous holds break. A strike counters a grab. Simultaneous
+        // strikes trade, so client order never wins a contested contact.
+        if(a.m==Grab && b.m==Grab){
+            for(auto& p:f){p.act(Break,19);p.vel=p.face*-3;p.sound(Escape);}
+            return;
+        }
+        if(a.m==Grab)a.hit=false;
+        if(b.m==Grab)b.hit=false;
+    }
+    resolve(0,a);resolve(1,b);
+}
+static void judge(){
+    if(tick==Bell && f[0].health==f[1].health && f[0].health>0)sudden=1;
+    if(f[0].health<=0 || f[1].health<=0 || tick>=Bell+sudden*Overtime ||
+       (sudden && f[0].health!=f[1].health)){
+        verdict=f[0].health>f[1].health?1:f[0].health<f[1].health?2:3;
+        for(int i=0;i<2;i++){
+            f[i].act(verdict==3?Draw:verdict==i+1?Win:Lose,0);f[i].vel={0,0};
+        }
+    }
+}
+}
+API const float* ak_data(){return Akhada::out;}
+API void ak_init(unsigned seed){
+    using namespace Akhada;
+    tick=verdict=sudden=0;randomState=seed?seed:6103;
+    firstHeat=int(rnd(2))*2;
+    for(int i=0;i<2;i++){
+        Fighter& p=f[i];p=Fighter{};
+        p.pos={i?1.52f:-1.52f,0};p.face={i?-1.f:1.f,0};p.health=100;p.energy=100;
+    }
+    climate();expose();
+}
+API void ak_step(float ax,float az,int ab,float bx,float bz,int bb,int cpu){
+    using namespace Akhada;
+    if(verdict)return;
+    ++tick;
+    Input in[2]={{{ax,az},ab},{{bx,bz},bb}};
+    if(cpu&1)in[0]=bot(0);
+    if(cpu&2)in[1]=bot(1);
+    for(auto& p:f)endMove(p);
+    climate();
+    for(int i=0;i<2;i++)move(f[i],in[i]);
+    collide();clinch(in);fight();judge();expose();
+}

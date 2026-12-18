@@ -1,0 +1,15 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/Brrcade.unity
+    guid: 33f86eacbf6d9084080d5aaaf9e64237
+  m_configObjects:
+    UnityEditor.XR.ARCore.ARCoreSettings: {fileID: 11400000, guid: 1eb7e70bb13017748b9484fa11f2fe01, type: 2}
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: eb30ce70f0a8c1145af3800e2587dadb, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 9201f0cc4b60ed649bf1f2ef471311cf, type: 2}
+  m_UseUCBPForAssetBundles: 0
