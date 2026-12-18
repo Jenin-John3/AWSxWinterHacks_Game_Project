@@ -15,7 +15,7 @@ export default {
     const u=new URL(req.url);
     if(req.method!=='GET'||u.search)return status(400);
     if(u.pathname==='/health'){
-      return Response.json({game:'Winter Akhada',team:'Heisenet',cedar:referee.version,protocol:1},{headers});
+      return Response.json({game:'Winter Akhada',team:'Heisenet',cedar:referee.version,protocol:2,compatible:[1,2]},{headers});
     }
     if(u.pathname!=='/v1/play')return status(404);
     if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return status(426);

@@ -5,6 +5,7 @@ const HELLO_MS=7000, HEARTBEAT_MS=8000, GRACE_MS=25000, LIFETIME=30*60*1000;
 const MAX_FANS=12;
 const exact=(x,keys)=>Object.keys(x).every(k=>keys.includes(k));
 const bounded=(n,lo,hi)=>Number.isFinite(n) && n>=lo && n<=hi;
+const validGear=g=>Number.isInteger(g) && g>=0 && g<=3;
 const empty=()=>({x:0,z:0,b:0,updated:-1e8});
 function validLayout(a){
   return Array.isArray(a) && a.length===5 && bounded(a[0],.24,3.6)
@@ -30,11 +31,13 @@ export class Room {
     this.pending=new Map();this.members=new Map();this.slots=[null,null];
     this.phase=0;this.intro=0;this.round=1;this.cheers=0;this.leftover=0;
     this.winner=0;this.walkover=false;this.ended=false;this.dirty=true;
-    this.allowed=0;this.denied=0;
+    this.allowed=0;this.denied=0;this.version=0;this.gear=[0,0];
   }
   get count(){return this.members.size+this.pending.size;}
   get fans(){return this.members.size-this.slots.filter(p=>p?.socket).length;}
-  get paired(){return this.slots.every(p=>p?.ready && !!p.socket);}
+  get paired(){
+    return this.slots.every(p=>p?.ready && !!p.socket) && (this.gear[0]===0)===(this.gear[1]===0);
+  }
   get paused(){return this.slots.findIndex(p=>p && !p.socket)+1;}
   attach(socket,creating,now) {
     if(this.ended || (!creating && !this.slots[0])) {drop(socket,'missing');return false;}
@@ -62,6 +65,7 @@ export class Room {
     }
     if(this.phase===0 && i===0){this.close('host-left');return;}
     this.slots[i]=null;this.dirty=true;
+    if(this.phase===0)this.gear[i]=0;
     if(this.phase===3 && !this.slots.some(x=>x?.socket))this.close('ended');
     this.at=now;
   }
@@ -74,7 +78,13 @@ export class Room {
     const pending=this.pending.get(s);
     if(!pending)return;
     this.pending.delete(s);
-    if(!exact(m,['t','v','seat','hero','layout','resume']) || m.t!=='hello' || m.v!==1 ||
+    // Keep the first playtest functional in separate, fists-only rooms.
+    // Old clients must never render punches in a weapon fight.
+    const fields=['t','v','seat','hero','layout','resume'];
+    if(m.v===2)fields.push('gear');
+    if(!exact(m,fields) || m.t!=='hello' || ![1,2].includes(m.v) ||
+        (this.version!==0 && m.v!==this.version) ||
+        (m.v===2 && (!validGear(m.gear) || (m.seat!==0 && m.gear!==0))) ||
         ![0,1,2].includes(m.seat)||![0,1].includes(m.hero) ||
         (m.resume!=null && (typeof m.resume!=='string'||(m.resume!==''&&!/^[0-9a-f]{48}$/.test(m.resume)))))return drop(s,'version');
     const i=m.seat;
@@ -88,7 +98,7 @@ export class Room {
     }else{
       if(i===0){
         if(!pending.creating || this.slots[0] || !validLayout(m.layout))return drop(s,'invalid');
-        this.layout=m.layout;this.hero=m.hero;
+        this.layout=m.layout;this.hero=m.hero;this.version=m.v;this.gear[0]=m.gear??0;
       }else{
         if(pending.creating || !this.slots[0])return drop(s,'missing');
         if(i===1 && (this.slots[1] || this.phase!==0))return drop(s,'occupied');
@@ -130,7 +140,7 @@ export class Room {
     if(m.t==='leave' && exact(m,['t'])){
       this.detach(s,now,true);try{s.close(1000,'left');}catch{}return;
     }
-    const action=new Map([['input','Drive'],['ready','Ready'],['start','Start'],['again','Rematch'],['cheer','Cheer']]).get(m.t);
+    const action=new Map([['input','Drive'],['ready','Ready'],['edit','Edit'],['start','Start'],['again','Rematch'],['cheer','Cheer']]).get(m.t);
     if(!action)return this.reject(s,now,'invalid');
     if(action==='Drive'){
       if(!exact(m,['t','x','z','b','q'])||!bounded(m.x,-1,1)||!bounded(m.z,-1,1)||
@@ -138,7 +148,9 @@ export class Room {
         return this.reject(s,now,'invalid');
       if(m.q<=p.seq)return;
       p.seq=m.q;
-    }else if(!exact(m,['t']))return this.reject(s,now,'invalid');
+    }else if(action==='Ready' && this.version===2){
+      if(!exact(m,['t','gear']) || !validGear(m.gear))return this.reject(s,now,'invalid');
+    }else if(!exact(m,['t']) || (action==='Edit' && this.version<2))return this.reject(s,now,'invalid');
     const i=p.seat;
     const mode=i===2?-1:this.ring.state[16+i*24];
     const context={live:this.phase===2,waiting:this.phase===0,done:this.phase===3,paused:this.paused>0,
@@ -158,7 +170,8 @@ export class Room {
       case 'Cheer':
         if(now-p.cheerAt<1300)return;
         p.cheerAt=now;this.cheers++;break;
-      case 'Ready':p.ready=true;break;
+      case 'Edit':p.ready=false;break;
+      case 'Ready':this.gear[i]=m.gear??0;p.ready=true;break;
       case 'Start':this.start(now);break;
       case 'Rematch':
         if(this.walkover || !this.paired)return;
@@ -170,7 +183,7 @@ export class Room {
   }
   start(now) {
     this.at=now;this.phase=1;this.intro=3200;this.leftover=0;
-    this.winner=0;this.walkover=false;this.cheers=0;this.ring.reset(seed());
+    this.winner=0;this.walkover=false;this.cheers=0;this.ring.reset(seed(),...this.gear);
     for(const p of this.slots){p.rematch=false;p.input=empty();p.grace=GRACE_MS;p.attackAt=-1e8;}
   }
   frame(now){
@@ -178,6 +191,7 @@ export class Room {
     const paused=this.paused;
     const absent=paused?this.slots[paused-1]:null;
     return {t:'s',phase:this.phase,round:this.round,ms:Math.ceil(this.intro),winner:this.winner,
+      g0:this.gear[0],g1:this.gear[1],
       paused,grace:absent?Math.max(0,Math.ceil((absent.grace+absent.away-now)/1000)):0,
       walk:this.walkover,online:mask('socket'),ready:mask('ready'),again:mask('rematch'),
       fans:this.fans,cheers:this.cheers,yes:this.allowed,no:this.denied,a:this.ring.snapshot()};

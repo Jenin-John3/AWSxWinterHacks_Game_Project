@@ -153,3 +153,41 @@ test('rate and size caps, room expiry and spectator capacity',()=>{
   const huge=join(2);tell(huge,{t:'x'.repeat(700)});assert.equal(huge.reason,'invalid');
   r.pulse(r.created+1800001);assert.equal(r.ended,true);assert.equal(r.count,0);
 });
+
+test('both players must agree on the fight, with independent gear and no mid-bout changes',()=>{
+  const {r,join,tell,advance,lose}=rig();
+  const a=join(0,'',true,{v:2,gear:1});
+  assert.equal(join(1).reason,'version');
+  const b=join(1,'',false,{v:2,gear:0}),fan=join(2,'',false,{v:2,gear:0});
+  assert.equal(fan.last('s').g0,1);
+  tell(fan,{t:'ready',gear:3});tell(fan,{t:'edit'});
+  assert.equal(fan.last('rule').allow,false);assert.deepEqual(r.gear,[1,0]);
+  tell(b,{t:'ready',gear:0});tell(a,{t:'start'});assert.equal(r.phase,0);
+  assert.equal(a.last('rule').allow,false);assert.equal(r.paired,false);
+  tell(b,{t:'ready',gear:3});assert.ok(r.paired);
+  tell(a,{t:'edit'});tell(a,{t:'start'});assert.equal(r.phase,0);
+  tell(a,{t:'ready',gear:2});tell(a,{t:'start'});advance(3250);
+  assert.equal(r.phase,2);assert.deepEqual(r.gear,[2,3]);
+  assert.equal(fan.last('s').g0,2);assert.equal(fan.last('s').g1,3);
+  tell(b,{t:'ready',gear:1});tell(a,{t:'edit'});assert.ok(!b.last('rule').allow && !a.last('rule').allow);
+  assert.deepEqual(r.gear,[2,3]);
+  const token=a.last('welcome').token;
+  lose(a);advance(200);
+  const recovered=join(0,token,false,{v:2,gear:1});
+  assert.equal(recovered.last('s').g0,2);
+  assert.equal(recovered.last('s').g1,3);
+  assert.ok(!ref.decide(1,'Edit',0,{...context,waiting:true}).ok);
+});
+test('invalid gear, mixed protocol and bonus fields cannot change damage or opponent gear',()=>{
+  const {r,join,tell}=rig();
+  for(const gear of [-1,4,1.25,'1',null,256]){
+    assert.equal(join(0,'',true,{v:2,gear}).reason,'version');
+  }
+  const a=join(0,'',true,{v:2,gear:0});
+  const b=join(1,'',false,{v:2,gear:0});
+  tell(b,{t:'ready',gear:1,damage:56});assert.equal(b.reason,'invalid');
+  assert.deepEqual(r.gear,[0,0]);
+  tell(a,{t:'ready',gear:-1});assert.equal(a.reason,'invalid');
+  const room=rig();room.join(0);
+  assert.equal(room.join(1,'',false,{v:2,gear:0}).reason,'version');
+});

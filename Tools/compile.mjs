@@ -14,7 +14,7 @@ function build(...params) {
   if(r.error || r.status!==0) throw r.error||Error('Combat build failed');
 }
 mkdirSync(gen,{recursive:true});
-build('--target=wasm32','-nostdlib','-Wl,--no-entry,--export=ak_init,--export=ak_step,--export=ak_data,--strip-all','-mbulk-memory','-o',out);
+build('--target=wasm32','-nostdlib','-Wl,--no-entry,--export=ak_init,--export=ak_gear,--export=ak_step,--export=ak_data,--strip-all','-mbulk-memory','-o',out);
 const mod=new WebAssembly.Module(readFileSync(out));
 if(WebAssembly.Module.imports(mod).length)throw Error('Unexpected WebAssembly imports');
 console.log('WebAssembly ring',readFileSync(out).length,'bytes');

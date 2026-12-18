@@ -13,6 +13,19 @@ constexpr float Radius=3.0f, Spacing=1.01f, Dt=1.0f/Hz;
 enum Move { Free, Punch, Kick, Grab, Slam, Hold, Held, Launch, Thrown,
             Hit, Down, Rise, Guard, Block, Break, Finish, Finished, Win, Lose, Draw };
 enum Event { None, Connect, Boot, Catch, Crash, Tumble, Escape, Parry, Miss, Knockout };
+enum Gear { Fists, Katana, Scythe, Spear };
+// A style replaces only strikes 1 and 2. Wrestling, guard and the escape
+// window have identical rules for all three. Distances are local mat units.
+struct Strike {
+    int energy,wind,total,damage,combo,stun;
+    float reach,arc,force;
+};
+static constexpr Strike strikes[4][2]={
+    {{11,8,24,5,7,12,1.47f,.43f,1.22f},{19,15,37,10,16,18,1.84f,.43f,4.60f}},
+    {{13,7,23,5,6,10,1.56f,.57f,1.25f},{20,15,38,10,15,18,1.81f,.46f,4.30f}},
+    {{15,11,31,6,8,14,1.78f,.12f,1.74f},{25,19,46,13,18,23,2.00f,-.04f,5.00f}},
+    {{14,10,30,7,8,12,2.06f,.87f,2.23f},{23,18,43,12,17,18,2.31f,.88f,5.38f}}
+};
 struct Vector {
     float x,z;
     Vector operator+(Vector a)const{return {x+a.x,z+a.z};}
@@ -28,7 +41,7 @@ struct Input { Vector dir; int button; };
 struct Fighter {
     Vector pos,vel,face;
     float health,energy;
-    int state,age,length,combo,comboExpiry,queued,ttl,chain,hits,damage,streak;
+    int gear,state,age,length,combo,comboExpiry,queued,ttl,chain,hits,damage,streak;
     int event,serial,impact,immune,regenDelay,guardDelay,lastMove,repeat,aiNext,aiDecision;
     bool warm,ice;
     void act(int m,int ticks){
@@ -83,12 +96,12 @@ static void expose(){
         s[11]=float(p.combo);s[12]=float(p.event);s[13]=float(p.serial);
         s[14]=float(p.impact);s[15]=p.warm?1:0;s[16]=p.ice?1:0;s[17]=float(p.hits);
         s[18]=float(p.damage);s[19]=float(p.chain);s[20]=float(p.immune);s[21]=float(p.streak);
-        s[22]=float(p.queued);s[23]=float(p.regenDelay);
+        s[22]=float(p.lastMove);s[23]=float(p.repeat);
     }
     out[56]=ice[0].x;out[57]=ice[0].z;out[58]=ice[1].x;out[59]=ice[1].z;
     out[60]=float(Hz);out[61]=float(Bell);out[62]=Radius;out[63]=Spacing;
 }
-static Input bot(int side){
+static Input bot(int side,bool easy){
     Fighter& p=f[side];const Fighter& other=f[1-side];
     int &aiNext=p.aiNext,&aiDecision=p.aiDecision;
     Vector to=separation(side);
@@ -96,19 +109,24 @@ static Input bot(int side){
     int button=0;
     if(tick>=aiNext){
         aiDecision=int(rnd(100));
-        aiNext=tick+11+int(rnd(16));
+        aiNext=tick+11+int(rnd(16))+(easy?20:0);
         if(p.state==Held && p.age>6 && aiDecision<40) button=3;
         else if(p.state==Hold && p.age>9) button=p.energy>=20 && aiDecision<70?4:2;
-        else if(p.mobile() && d<1.78f && p.energy>12){
-            if(d>1.47f)button=aiDecision<72?2:0;
+        else if(p.mobile() && d<(p.gear?strikes[p.gear][1].reach-.04f:1.78f) && p.energy>12){
+            if(d>strikes[p.gear][0].reach)button=aiDecision<72?2:0;
+            else if(p.gear && d>1.42f)button=aiDecision<72?1:2;
             else if(other.state==Guard || other.state==Block)button=3;
             else if(p.combo>=2)button=2;
             else button=aiDecision<40?1:aiDecision<59?2:aiDecision<80?3:aiDecision<92?4:0;
         }
     }
+    // A warm-up partner still obeys the same move set and health values.
+    // Give the learner time to read a stance and counter before another jab.
+    if(easy && (aiDecision>=72 || p.state==Held))button=0;
     if(p.energy<26 && d>1.45f)return {(heat-p.pos).unit()*.72f,button};
     if(other.state==Slam && other.age>9 && aiDecision<62)return {to*(-.77f),button};
     if(p.energy<22 || (d<1.55f && aiDecision>=82))return {to*(-.66f),button};
+    if(p.gear==Spear && d<1.37f && aiDecision%3==0)return {to*(-.69f),button};
     Vector orbit=Vector{-to.z,to.x}*((aiDecision&1)?.22f:-.22f);
     return {d>1.17f? (to+orbit).unit()*(d>2.4f?.96f:.65f):orbit,button};
 }
@@ -143,14 +161,14 @@ static void move(Fighter& p,Input in){
         if(run)p.energy-=2.8f*Dt;
         int m=p.queued;
         if(m){
-            static const float costs[]={0,11,19,14,28};
-            static const int frames[]={0,24,37,33,55};
-            const float price=costs[m]+(p.lastMove==m?clamp(p.repeat-1,0,4)*3:0);
+            const int cost=m<=Kick?strikes[p.gear][m-1].energy:m==Grab?14:28;
+            const int total=m<=Kick?strikes[p.gear][m-1].total:m==Grab?33:55;
+            const float price=cost+(p.lastMove==m?clamp(p.repeat-1,0,4)*3:0);
             if(p.energy>=price){
                 p.repeat=p.lastMove==m?p.repeat+1:1;
                 p.lastMove=m;p.comboExpiry=68;
                 p.spend(price);
-                p.act(m,frames[m]);
+                p.act(m,total);
                 p.vel=p.vel*.29f+p.face*(m==Punch?1.42f:m==Slam?1.26f:1.f);
             }else p.queued=0;
         }
@@ -232,19 +250,21 @@ static void clinch(Input *in){
         }
     }
 }
-struct Contact {int m; bool hit,guard;};
+struct Contact {int m,combo; bool hit,guard,inside;};
 static Contact check(int i){
     Fighter& p=f[i];Fighter& target=f[1-i];
-    static const int wind[]={0,8,15,12,26};
-    static const float reach[]={0,1.47f,1.84f,1.32f,1.49f};
     int m=p.state;
-    if(m<Punch || m>Slam || p.age!=wind[m])return {};
-    bool ok=target.vulnerable() && (target.pos-p.pos).size()<=reach[m] && p.face.dot(separation(i))>.43f;
+    if(m<Punch || m>Slam)return {};
+    const Strike* strike=m<=Kick?&strikes[p.gear][m-1]:nullptr;
+    if(p.age!=(strike?strike->wind:m==Grab?12:26))return {};
+    float reach=strike?strike->reach:m==Grab?1.32f:1.49f;
+    float d=(target.pos-p.pos).size();
+    bool ok=target.vulnerable() && d<=reach && p.face.dot(separation(i))>(strike?strike->arc:.43f);
     if(!ok){
         p.sound(Miss);p.combo=0;p.chain=0;
-        return {m,false,false};
+        return {};
     }
-    return {m,true,m!=Grab && target.state==Guard && target.energy>=9};
+    return {m,p.combo,true,m!=Grab && target.state==Guard && target.energy>=9,p.gear==Spear && d<1.37f};
 }
 static void resolve(int i, Contact c){
     if(!c.hit)return;
@@ -261,12 +281,20 @@ static void resolve(int i, Contact c){
         p.face=separation(i);target.face=p.face*-1;
         p.vel={0,0};target.vel={0,0};
     }else if(c.m==Punch){
-        p.combo=p.combo>=2?1:p.combo+1;
+        const Strike& s=strikes[p.gear][0];
+        p.combo=c.combo>=2?1:c.combo+1;
         p.comboExpiry=53;
-        damage(p,target,p.repeat>=3?3:p.combo==2?7:5,1.22f,12,Connect);
+        int power=p.combo==2?s.combo:s.damage;
+        if(c.inside)power-=2;
+        if(p.repeat>=3)power=power*3/5;
+        damage(p,target,power,s.force,s.stun,Connect);
     }else if(c.m==Kick){
-        bool chain=p.combo>=2;
-        damage(p,target,chain?16:p.repeat>=3?6:10,chain?7:4.6f,chain?31:18,Boot);
+        const Strike& s=strikes[p.gear][1];
+        bool chain=c.combo>=2;
+        int power=chain?s.combo:s.damage;
+        if(c.inside)power-=4;
+        if(!chain && p.repeat>=3)power=power*3/5;
+        damage(p,target,power,chain?7:s.force,chain?31:s.stun,Boot);
         p.chain=chain?3:0;p.combo=0;p.comboExpiry=46;
     }else{
         damage(p,target,p.repeat>=3?10:16,4.6f,37,Crash);
@@ -309,13 +337,19 @@ API void ak_init(unsigned seed){
     }
     climate();expose();
 }
+API int ak_gear(int a,int b){
+    using namespace Akhada;
+    if(tick || a<Fists || b<Fists || a>Spear || b>Spear || ((a==Fists)!=(b==Fists)))return 0;
+    f[0].gear=a;f[1].gear=b;
+    return 1;
+}
 API void ak_step(float ax,float az,int ab,float bx,float bz,int bb,int cpu){
     using namespace Akhada;
     if(verdict)return;
     ++tick;
     Input in[2]={{{ax,az},ab},{{bx,bz},bb}};
-    if(cpu&1)in[0]=bot(0);
-    if(cpu&2)in[1]=bot(1);
+    if(cpu&1)in[0]=bot(0,(cpu&4)!=0);
+    if(cpu&2)in[1]=bot(1,(cpu&4)!=0);
     for(auto& p:f)endMove(p);
     climate();
     for(int i=0;i<2;i++)move(f[i],in[i]);
