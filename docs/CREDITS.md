@@ -4,9 +4,9 @@
 
 ## Original work
 
-- **Characters and world.** Mirchi in a red pom-pom hat, Kullu in a blue bear hood, Golu, Nim, Pip, Umpa, the arena, sporting weapons and the trophy come from our [Blender scripts](../Tools/Art). The [game model data](../Game/Assets/Resources/Art) is exported directly from those rigs. Match state drives their animation, including foot placement, contact, throws, recovery and reactions.
+- **Characters and world.** Mirchi with a red headband and swept hair, Kullu with a dark topknot and blue gloves, Golu, Nim, Pip, Umpa, the arena, sporting weapons and the trophy come from our [Blender scripts](../Tools/Art). The [game model data](../Game/Assets/Resources/Art) is exported directly from those rigs. Match state drives their animation, including foot placement, contact, throws, recovery and reactions.
 - **Visual identity.** The Brrcade crest, Winter Akhada lettering, illustrated mountain market, icon set, shader effects and interface artwork were built for this project. See the [illustration tools](../Tools/Brand) and [shaders](../Game/Assets/Resources/Shaders).
-- **Music and sound.** The Snow Market and Dhol layers and game effects are synthesised by the [original score generator](../Tools/Sound/score.py). There are no sampled songs, licensed commercial recordings or external character voices.
+- **Music and sound.** The Snow Market and Dhol layers, snowball impact, chai cue and other game effects are synthesised by the [original score generator](../Tools/Sound/score.py). There are no sampled songs, licensed commercial recordings or external character voices.
 - **Game and network.** The [match engine](../Game/Assets/Plugins/Android/Akhada.cpp) runs in both practice and the online referee. [Room policies](../Relay/permissions.mjs) use the AWS open-source Cedar project. The deployed game service runs on Cloudflare.
 - **AI assistance.** The team supplied the concept, experience requirements and direction. OpenAI Codex, called Astra by the team, provided substantial implementation assistance across game design, C# and C++ code, procedural Blender modelling, rigging and animation, illustration and sound generation code, multiplayer and policy implementation, tests, debugging, documentation and demo preparation. The practice opponent makes local game decisions. It uses no generative AI service. Simulated play and test inputs are identified in the demonstration and test report.
 
@@ -22,5 +22,7 @@
 | Cedar WASM 4.16.0 | Copyright Cedar Contributors. Server-side authorization under Apache 2.0. [Upstream](https://github.com/cedar-policy/cedar/tree/v4.16.0) · [licence](notices/cedar-LICENSE.txt) · [notice](notices/cedar-NOTICE.txt) |
 | ws | Local development server and network checks. [MIT licence](notices/ws.txt) |
 | resvg-js | Build-time illustration rasterisation. [Mozilla Public License 2.0](notices/resvg-js.txt) |
+
+The demo uses OpenCV, Pillow and FFmpeg for the edit. Earshot provided local audio measurements and mix checks. The Galaxy S24 excerpt came from the team. The [capture notes](DEMO.md) identify physical, emulated and simulated views.
 
 Development tools include Blender, LLVM/Clang, Node.js, npm, Vite, the Cloudflare CLI and Workers toolchain, Python, NumPy, SciPy, SoundFile, the Android SDK and NDK, OpenJDK and FFmpeg. See the [relay lockfile](../Relay/package-lock.json) for pinned dependencies. Each tool retains its respective upstream licence. No team or organizer endorsement by those providers is implied.

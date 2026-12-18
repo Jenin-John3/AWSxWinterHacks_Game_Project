@@ -1,4 +1,4 @@
-# Table test · Winter Akhada 1.2.0
+# Table test · Winter Akhada 1.3.0
 
 **Team Heisenet · Jenin John S and Monish R**
 
@@ -6,10 +6,10 @@ Install the same build on every phone. You need internet to host, join or specta
 
 ## Get two phones looking at one ring
 
-Use a well-lit flat surface with texture, such as a desk with a patterned mat. Choose two permanent details on that surface about 30 to 50 cm apart. A fixed book edge works. Agree which end is A and which is B. Both players must mean the same **physical** end, even when facing each other. If the book moves, the virtual ring will stay where it was placed.
+Use a well-lit flat surface with texture, such as a desk with a patterned mat. Choose two permanent details on that surface about 30 to 50 cm apart. A fixed book edge works. On a tiled floor, use two specific intersections of the same seam. Point them out before either phone taps. Two blank spots in the middle of a tile are hard for the other player to repeat. Agree which end is A and which is B. Both players must mean the same **physical** end, even when facing each other. If the book moves, the virtual ring will stay where it was placed.
 
 1. **Host** — Select **Create Arena**, a fighter and either **Fists** or **Weapons**. Choose **Open Camera**. Angle down and move sideways slowly about 20 cm. Try to keep the surface in view.
-2. When a green target appears, tap the surface or use **Place Here**. Drag the ring into place. Pinch to change the 60 cm starting diameter or twist to rotate it. Choose **Mark Two Points**. While the ring is hidden, tap A and then B. You can also aim the centre dot and use the gold buttons.
+2. When a green target appears, tap the surface or use **Place Here**. If your aim slips over the edge, **Use Spot** can keep a recently detected spot available for up to three seconds. Check it is on the surface you want. Drag the ring on that level. Pinch to change the 60 cm starting diameter or twist to rotate it. To switch between desk and floor, use the circular arrow to scan again. Choose **Mark Two Points**. While the ring is hidden, tap A and then B on the same level. The host can mark the corners even if the surface dots disappear. You can also aim the centre dot and use the gold buttons.
 3. Check the preview. Press **Lock Ring** and hold still briefly. In the lobby, share the seven-character code privately. Tap **Show A + B** and point out both spots to your friends. Tap **Show Ring** to return.
 4. **Guest** — Choose **Join Match**, enter the code and select the same fight mode. Different weapons are fine. **Change** lets either player switch before the match. A third phone can choose **Spectate** with the same code.
 5. Scan the same surface. Mark the host's A first. The blue arc shows how far away B should be. Tap B. Check the mat centre and the two coloured sides against the host's screen. **Swap A / B** fixes reversed ends. Drag or twist to fine-tune, then **Lock Ring**. The host starts once both fighters are ready.
@@ -26,6 +26,14 @@ The joining phone can use **Match Edge** with the host's distance already filled
 - In the lobby use **Adjust**. During a fight open the menu and choose **Adjust Ring**. Drag to shift, twist to turn, or use the height buttons. **Reset** removes the correction. Tap **Done** to keep it. The correction stays on that phone. An online fight continues while you adjust.
 - For a large error, **Realign** in the lobby and repeat A and B. **Place by Hand** is approximate. Face the same direction as the host, place the centre and use **Flip Sides** if needed.
 - **Use 3D** keeps the same game accessible when tracking is unreliable. A host who chose 3D has no shared physical reference. Each person can still watch from a different angle.
+
+## Try the crowd in one minute
+
+1. On a third phone choose **Spectate**, enter the invitation and use **3D Arena** or align the same two points. The fighters can still use AR if the spectator prefers 3D.
+2. After the bell, tap the blue or red name under **Snowball**. Ask the fighter to stand still on dry ground for the first throw. Look for a yellow target, a snow splash and a short loss of stamina. Health stays the same. Check the tree icon for **Snowball / crowd-throw** and the separate denial of fighter control.
+3. Wait for the other button to light up. Tap it once. This time have the fighter move off the target, guard or step onto chai. Compare the outcome on the other two phones. The throw should land where the target first appeared.
+4. Tap **Cheer** three times as the button becomes available. Check that all three views show a wider orange circle for four seconds. A rematch starts with fresh timers and zero cheers.
+5. Use the pause icon, **Leave Arena**, then **Leave**. The fighters should keep playing. If the button is close to a notch, check it in both landscape orientations.
 
 ## A useful Samsung and OnePlus comparison
 
