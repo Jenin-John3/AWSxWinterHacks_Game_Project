@@ -5,6 +5,19 @@ namespace Heisenet.Editor
 {
     public sealed class AssetRules : AssetPostprocessor
     {
+        void OnPreprocessAudio()
+        {
+            if(!assetPath.StartsWith("Assets/Resources/Sound/"))return;
+            var importer=(AudioImporter)assetImporter;
+            bool bed=assetPath.EndsWith(".ogg");
+            var settings=importer.defaultSampleSettings;
+            settings.loadType=bed?AudioClipLoadType.CompressedInMemory:AudioClipLoadType.DecompressOnLoad;
+            settings.sampleRateSetting=AudioSampleRateSetting.PreserveSampleRate;
+            settings.compressionFormat=bed?AudioCompressionFormat.Vorbis:AudioCompressionFormat.PCM;
+            settings.quality=.85f;
+            importer.defaultSampleSettings=settings;
+            importer.forceToMono=!bed;
+        }
         void OnPreprocessTexture()
         {
             if(!assetPath.StartsWith("Assets/Resources/Ink/") && !assetPath.StartsWith("Assets/Brand/"))return;

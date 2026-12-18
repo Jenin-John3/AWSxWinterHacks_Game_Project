@@ -198,7 +198,7 @@ namespace Brrcade
                     middle=Vector3.Lerp(middle,winner.Position,late);
                     tilt=Lerp(tilt,13,late);
                     heading+=DeltaAngle(heading,Atan2(-winner.Forward.x,-winner.Forward.z)*Rad2Deg)*late;
-                    span=Lerp(span,3.59f,late);height=Lerp(height,1.32f,late);
+                    span=Lerp(span,3.79f,late);height=Lerp(height,1.39f,late);
                 }
             }
             float scale=1+Max(0,1.64f-studio.aspect)*.38f;
