@@ -34,7 +34,7 @@ namespace Brrcade
                         else stickBase=homeStick;
                     }
                     Vector2 dir=p.at-stickBase;dir.y*=-1;
-                    stick=dir.normalized*Clamp01((dir.magnitude-10)/92);
+                    stick=dir.normalized*Clamp01((dir.magnitude-6)/72);
                     moving=true;
                     continue;
                 }
@@ -94,7 +94,8 @@ namespace Brrcade
                 float d=Diameter(i)-pressed*12;
                 bool low=grabbed?i!=3 || me.Energy<9:hold?i==3 || i==4 && me.Energy<20:
                     me.Energy<Gear.Energy(kit,i)+me.Surcharge(i);
-                bool prompt=!low && (grabbed && i==3 || hold && i==4 || !hold && i==2 && me.Combo==2);
+                bool counter=me.Chain==5 && !hold && !grabbed && i==1;
+                bool prompt=!low && (counter || grabbed && i==3 || hold && i==4 || !hold && i==2 && me.Combo==2);
                 var paint=low?Line:i==1?Gold:i==2?Sky:i==3?Frost:Red;
                 Color ink=low?Dull:Night;
                 if(prompt){
@@ -109,7 +110,7 @@ namespace Brrcade
                 string icon=hold && i<=2?"Again":grabbed && i==3?"Arrow":
                     armed && i==1?Gear.Icons[kit]:armed && i==2?"Heavy":moveIcons[i];
                 ui.Icon(icon,pos.x,pos.y-d*.089f,d*.48f,ink);
-                string caption=i==3 && grabbed?"ESCAPE":i==4 && canFinish?"FINISH":i<=2 && hold?"THROW":
+                string caption=counter?"COUNTER":i==3 && grabbed?"ESCAPE":i==4 && canFinish?"FINISH":i<=2 && hold?"THROW":
                     armed && i==1?Gear.Quick[kit]:armed && i==2?Gear.Heavy[kit]:moveLabels[i];
                 ui.Mid(caption,pos.x,pos.y+d*.213f,(int)(d*.163f),ink,Face.Title,d*.9f);
             }

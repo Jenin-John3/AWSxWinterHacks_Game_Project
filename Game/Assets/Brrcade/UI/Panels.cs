@@ -77,10 +77,10 @@ namespace Brrcade
             ui.Label(text,x+146,y+24,w-146,27,Paper,Face.Copy);
         }
         void Guide(float x,float w){
-            ui.Label(lesson==0?"FIRST BOUT":lesson==1?"THROWS & FINISHERS":lesson==2?"PLAY THE WINTER":lesson==3?"SHARE A TABLE":"PICK A WEAPON",x,137,w,54,Paper,Face.Title);
+            ui.Label(lesson==0?"FIRST BOUT":lesson==1?"THROWS & FINISHERS":lesson==2?"PLAY THE WINTER":lesson==3?"SHARE A TABLE":lesson==4?"PICK A WEAPON":"DEFEND & COUNTER",x,137,w,54,Paper,Face.Title);
             switch(lesson){
                 case 0:
-                    HelpRow(x,281,w,"Play","MOVE AND GUARD","Drag the left stick. Pull away from your rival to guard.",Sky);
+                    HelpRow(x,281,w,"Play","MOVE AND DASH","Drag to move. Flick twice in one direction to dash for 12 stamina.",Sky);
                     HelpRow(x,439,w,"Punch","MIX YOUR STRIKES","Two quick hits, then a heavy one. Repeats cost extra stamina.",Gold);
                     HelpRow(x,597,w,"Cup","WIN IN 75 SECONDS","Knock them out or lead on health. A tie adds 10 seconds.",Mint);
                     break;
@@ -99,16 +99,21 @@ namespace Brrcade
                     HelpRow(x,439,w,"Lock","MARK A, THEN B","Mark one clear edge. Press Show A + B to guide friends.",Sky);
                     HelpRow(x,597,w,"Orbit","CHECK THE VIEW","Match the red side. Swap A / B or drag to fine-tune.",Mint);
                     break;
-                default:
+                case 4:
                     HelpRow(x,281,w,"Katana","KATANA   /   SLASH + CLEAVE","Fast combos. Stay close, or you will miss.",Gold);
                     HelpRow(x,439,w,"Scythe","SCYTHE   /   HOOK + SWEEP","Covers a wide arc. Leave time to recover.",Mint);
                     HelpRow(x,597,w,"Spear","SPEAR   /   JAB + THRUST","Long reach. Line it up and keep a gap for full damage.",Sky);
                     break;
+                default:
+                    HelpRow(x,281,w,"Lock","GUARD","Pull the stick away from your rival. Grapples beat a guard.",Sky);
+                    HelpRow(x,439,w,"Punch","PARRY AND COUNTER","Guard just before impact, then tap Counter for a harder quick hit.",Gold);
+                    HelpRow(x,597,w,"Play","DASH","Flick, release and flick again. You can still be hit during a dash.",Mint);
+                    break;
             }
             if(lesson>0 && ui.Tile("Back",x+40,742,75))lesson--;
-            for(int i=0;i<5;i++)ui.Dot(x+162+44*i,742,lesson==i?24:16,lesson==i?Sun:Line);
-            if(ui.Button(x+w-394,696,394,90,lesson==4?"GOT IT":"NEXT",lesson==4?"Check":"Arrow",Dye.Sun,true,32)){
-                if(lesson<4)lesson++;
+            for(int i=0;i<6;i++)ui.Dot(x+162+44*i,742,lesson==i?24:16,lesson==i?Sun:Line);
+            if(ui.Button(x+w-394,696,394,90,lesson==5?"GOT IT":"NEXT",lesson==5?"Check":"Arrow",Dye.Sun,true,32)){
+                if(lesson<5)lesson++;
                 else {Save("coached",true);Close(from);}
             }
         }

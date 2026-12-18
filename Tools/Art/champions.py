@@ -1,129 +1,158 @@
-"""A pair of mittened winter wrestlers with readable, contrasting silhouettes.
-Vertex-painted shapes, no external models, textures or rigs.
+"""Two original athletes. Directional, wrapped winter training kit.
+Mesh sections use the same bind pivots as the procedural animation rig.
 """
 from sculpt import *
 
-snow='fff5df'
-midnight='212949'
-coal='271f34'
+snow='fffbec'
+ink='151628'
+deep='121729'
 
 def fighter(blue=False):
     m=Model('Kullu' if blue else 'Mirchi')
-    # Large areas of solid colour let the pose carry the expression.
     if blue:
-        coat,mitt,shade,scarf,pants='37b8d6','2359a8','17458a','ecfcf9','253959'
-        skin,hair,blush='e7a372','302337','e78261'
+        jersey,glove,shadow,trim='1477e6','195dcc','123172','72ecff'
+        skin,hair,light='e8a167','131c33','364365'
     else:
-        coat,mitt,shade,scarf,pants='fc5536','b62e38','832541','ffbd41','372b4c'
-        skin,hair,blush='c9794e','302032','c05542'
-
+        jersey,glove,shadow,trim='eb392d','e82d30','711735','ffbb38'
+        skin,hair,light='bc6240','211622','45303b'
     o=m.oval
-    m.bone('Pelvis','Root',(0,.718,0))
-    m.loft([(.506,.15,.094,0,0),(.55,.26,.18,0,0),(.63,.303,.22,0,0),
-        (.735,.28,.216,0,0),(.784,.237,.192,0,0)],pants,20,.87)
-    m.bone('Chest','Pelvis',(0,.817,0))
-    # Rounded bell-shaped anorak. One broad trim and one small fastening.
-    m.loft([(.595,.24,.172,0,0,shade),(.621,.311,.248,0,0,shade),(.680,.331,.264,0,0,shade),(.686,.332,.265,0,0),(.714,.334,.269,0,0),
-        (.857,.338,.266,0,0),(1.037,.321,.244,0,0),(1.108,.32,.227,0,0),
-        (1.174,.282,.202,0,0),(1.24,.205,.171,0,0)],coat,22,.88)
-    o((0,.978,.247),(.039,.058,.023),scarf,(0,0,0),12,7,.7)
-    m.hoop((0,1.178,-.025),.288,.098,scarf,n=28,sides=10,stretch=.96)
-    m.bone('Scarf','Chest',(-.205,1.17,-.203))
-    # A single flat, tapered tail, animated from the collar.
-    m.loft([(.816,.066,.026,-.476,-.324),(.829,.102,.026,-.472,-.329),
-            (.986,.087,.036,-.391,-.296),(1.114,.083,.045,-.322,-.251),
-            (1.191,.054,.031,-.197,-.198)],scarf,12,.67)
+    m.bone('Pelvis','Root',(0,.742,0))
+    m.loft([(.526,.153,.12,0,0),(.54,.251,.181,0,0),(.63,.29,.20,0,0),
+            (.72,.231,.163,0,0),(.789,.209,.142,0,0)],deep,18,.82)
+    # A single sash moves with the pelvis. The shirt tucks inside it.
+    m.loft([(.704,.289,.216,0,0),(.719,.303,.224,0,0),(.741,.299,.224,0,0),
+            (.749,.298,.224,0,0,trim),(.775,.294,.222,0,0,trim),
+            (.78,.292,.221,0,0),(.805,.286,.224,0,0),(.814,.275,.218,0,0)],shadow,30,.76)
 
-    for sign,key in ((-1,'L'),(1,'R')):
-        x=sign*.363
-        m.bone('Arm'+key,'Chest',(x,1.067,0))
-        m.loft([(.735,.091,.111,x,0),(.787,.136,.149,x,0),(.955,.143,.153,x,0),
-            (1.036,.153,.153,x,0),(1.113,.133,.129,x-sign*.016,0),
-            (1.152,.061,.071,x-sign*.026,0)],coat,16)
-        m.bone('Fore'+key,'Arm'+key,(x,.778,0))
-        m.loft([(.535,.116,.131,x,0),(.59,.135,.138,x,0),
-            (.704,.143,.158,x,0),(.798,.142,.15,x,0),(.861,.090,.1,x,0)],coat,16)
-        m.band(x,.617,0,.15,.158,.090,scarf,18,.024)
-        m.bone('Glove'+key,'Fore'+key,(x,.484,0))
-        o((x,.472,.043),(.171,.17,.184),mitt,(0,0,-sign*11),18,12,.87)
-        o((x-sign*.135,.487,.116),(.076,.099,.082),mitt,(0,0,sign*19),12,8)
-        # Knit trousers tucked into snow boots.
-        lx=sign*.166
-        m.bone('Thigh'+key,'Pelvis',(lx,.661,0))
-        m.loft([(.372,.114,.12,lx,0),(.445,.133,.142,lx,.014),(.55,.14,.152,lx,0),
-            (.638,.151,.16,lx,0),(.711,.121,.127,lx,0)],pants,16)
-        m.bone('Shin'+key,'Thigh'+key,(lx,.405,.001))
-        o((lx,.405,.005),(.137,.141,.145),pants,n=15,m=10)
-        m.band(lx,.324,0,.133,.14,.18,pants,16,.029)
-        m.band(lx,.322,0,.151,.155,.08,scarf,18,.019)
-        m.band(lx,.221,0,.148,.154,.151,mitt,18,.032)
+    # Broad shoulders, a clear waist and a diagonally cut training singlet.
+    m.bone('Chest','Pelvis',(0,.845,0))
+    m.loft([(.726,.197,.132,0,0),(.767,.216,.145,0,0),
+            (.86,.267,.196,0,0),(.998,.329,.227,0,.016),
+            (1.115,.366,.232,0,.009),(1.184,.376,.209,0,0),
+            (1.252,.301,.17,0,0),(1.318,.146,.15,0,-.012)],jersey,26,.84)
+    for k in (-1,1):
+        # Contrast panels on the side of the ribs.
+        o((k*.28,.997,-.04),(.076,.209,.149),shadow,(0,0,-k*18),16,9,.9)
+    m.band(0,1.314,0,.156,.151,.189,skin,18,.028)
+    m.hoop((0,1.257,-.018),.213,.058,shadow,n=26,sides=9,stretch=.9)
+    m.hoop((0,1.298,-.013),.201,.039,trim,n=26,sides=9,stretch=.89)
+    # One continuous chevron echoing the mountain crest.
+    for s in (-1,1):
+        m.tube([(0,1.003,.241),(s*.146,1.08,.238),(s*.244,1.181,.17),
+                (s*.261,1.245,.079),(s*.238,1.258,-.063)],
+                [.016,.029,.032,.03,.021],trim,7,3)
+    m.bone('Scarf','Chest',(-.141,1.25,-.156))
+    m.loft([(.904,.067,.022,-.273,-.302),(.941,.087,.03,-.28,-.288),
+            (1.126,.065,.025,-.194,-.252),(1.28,.051,.025,-.141,-.166)],trim,10,.67)
+    for s,key in ((-1,'L'),(1,'R')):
+        x=s*.369
+        m.bone('Arm'+key,'Chest',(x,1.137,0))
+        o((x,1.113,.002),(.165,.173,.164),skin,n=18,m=12)
+        o((x,.961,.008),(.142,.207,.142),skin,n=16,m=11)
+        m.band(x,.943,.003,.146,.146,.076,shadow,18,.016)
+        m.band(x,.922,.005,.149,.149,.018,trim,18,.006)
+        m.bone('Fore'+key,'Arm'+key,(x,.809,0))
+        m.loft([(.526,.084,.086,x,0),(.632,.111,.117,x,.006),(.729,.139,.138,x,.009),
+                (.81,.122,.127,x,0),(.878,.081,.089,x,0)],skin,18)
+        m.band(x,.65,.004,.134,.14,.118,snow,18,.012)
+        m.band(x,.648,.004,.138,.144,.015,shadow,18,.005)
+        # Compact boxing glove with a darker palm, a cuff and an inset thumb.
+        m.band(x,.561,.006,.152,.154,.131,glove,18,.021)
+        m.band(x,.601,.006,.156,.158,.036,shadow,18,.008)
+        m.bone('Glove'+key,'Fore'+key,(x,.466,0))
+        o((x,.457,-.026),(.179,.169,.155),shadow,(0,0,-s*9),20,12,.75)
+        o((x,.433,.045),(.191,.167,.18),gloss(glove,110),(0,0,-s*9),20,13,.76)
+        o((x-s*.147,.48,.103),(.081,.114,.091),glove,(-18,0,s*19),14,9,.84)
+        m.band(x,.566,.006,.16,.162,.025,trim,18,.005)
+        # Tights, short trunks and high-top boots.
+        lx=s*.157
+        m.bone('Thigh'+key,'Pelvis',(lx,.684,0))
+        m.loft([(.352,.109,.118,lx,0),(.438,.132,.133,lx,.011),(.557,.146,.153,lx,0),
+                (.669,.153,.168,lx,-.005),(.72,.122,.12,lx,0)],deep,16)
+        m.loft([(.467,.153,.171,lx,0),(.485,.163,.18,lx,0),(.588,.143,.161,lx,0),
+                (.652,.125,.129,lx,0)],shadow,16)
+        m.band(lx,.485,0,.165,.183,.034,jersey,18,.01)
+        m.bone('Shin'+key,'Thigh'+key,(lx,.404,.001))
+        o((lx,.408,.005),(.122,.132,.131),deep,n=16,m=9)
+        m.band(lx,.301,0,.118,.128,.208,deep,18,.024)
+        m.band(lx,.265,0,.136,.143,.167,jersey,18,.024)
+        m.band(lx,.333,0,.141,.146,.044,trim,18,.009)
         m.bone('Foot'+key,'Shin'+key,(lx,.156,0))
-        m.loft([(.016,.148,.216,lx,.060),(.067,.171,.245,lx,.066),
-            (.138,.154,.238,lx,.059),(.188,.142,.196,lx,.028),
-            (.217,.12,.16,lx,.006)],mitt,18,.81)
-        m.band(lx,.035,.057,.174,.248,.066,snow,20,.024)
+        m.loft([(.029,.125,.184,lx,.061),(.068,.149,.229,lx,.06),
+                (.133,.145,.229,lx,.06),(.19,.129,.17,lx,.018),
+                (.226,.114,.148,lx,0)],shadow,18,.81)
+        m.loft([(.009,.149,.219,lx,.062),(.022,.158,.24,lx,.062),(.064,.157,.236,lx,.062),(.072,.15,.229,lx,.062)],snow,20,.80)
+        m.band(lx,.191,.116,.122,.094,.058,jersey,16,.018)
 
-    m.bone('Head','Chest',(0,1.22,.013))
-    # Facial features follow the local surface of a rounded superellipsoid.
-    # Keep the cheeks visible in a three-quarter view even at phone scale.
-    y0=1.633
-    xr,yr,zr=.468,.422,.414
-    shape=.837
+    # An athletic, slightly exaggerated head with a distinct jaw.
+    m.bone('Head','Chest',(0,1.322,.009))
+    levels=[(1.33,.071,.122,0,.088),(1.37,.185,.212,0,.074),
+            (1.431,.257,.26,0,.048),(1.541,.319,.293,0,.023),
+            (1.634,.333,.311,0,.013),(1.742,.34,.311,0,.006),
+            (1.841,.322,.294,0,.004),(1.928,.245,.212,0,0),(1.977,.085,.075,0,0)]
+    m.loft(levels,skin,36,.81)
     def face_z(x,y):
-        w=2/shape
-        return .047+zr*max(0,1-abs(x/xr)**w-abs((y-y0)/yr)**w)**(1/w)
-    o((0,y0,.047),(xr,yr,zr),skin,n=36,m=22,shape=shape)
+        for a,b in zip(levels,levels[1:]):
+            if y<=b[0]:
+                u=max(0,(y-a[0])/(b[0]-a[0]))
+                r,d,_,off=(a[j]+(b[j]-a[j])*u for j in range(1,5))
+                n=2/.81
+                return off+d*max(0,1-abs(x/r)**n)**(1/n)
+        raise ValueError('Outside face')
+    for s,key in ((-1,'L'),(1,'R')):
+        m.bone('Ear'+key,'Head',(s*.303,1.565,.011))
+        o((s*.325,1.55,.004),(.061,.081,.047),skin,(0,0,-s*13),14,9)
+        m.bone('Head')
+    # Close-cropped sides. Mirchi's forelock sweeps to his right. Kullu
+    # has a tied topknot and a blue elastic band to keep it out of the way.
+    o((0,1.711,-.103),(.355,.323,.309),hair,n=28,m=16,shape=.83)
+    for s in (-1,1):
+        o((s*.294,1.692,.069),(.058,.143,.126),hair,(7,0,-s*8),14,9,.8)
+    m.loft([(1.79,.33,.29,0,-.01),(1.867,.374,.354,0,-.021),
+            (1.969,.336,.312,0,-.063),(2.032,.248,.24,0,-.1),
+            (2.062,.112,.118,0,-.112)],hair,28,.9)
     if blue:
-        # Frost's round-eared hood, with a dark lock above the forehead.
-        o((0,1.707,-.076),(.541,.512,.464),coat,n=32,m=18,shape=.86)
-        for side,key in ((-1,'L'),(1,'R')):
-            m.bone('Ear'+key,'Head',(side*.373,2.012,-.067))
-            o((side*.398,2.085,-.073),(.148,.158,.131),coat,(0,0,-side*12),18,10)
-            o((side*.407,2.104,.047),(.080,.087,.031),mitt,n=14,m=9)
-            m.bone('Head')
-        o((0,1.972,.221),(.362,.141,.151),hair,n=26,m=14)
-        m.bone('Pom','Head',(0,1.934,.305))
-        o((-.115,1.934,.346),(.191,.082,.076),hair,(0,0,18),18,10)
-        o((.115,1.936,.322),(.177,.078,.098),hair,(0,0,-19),18,10)
-        m.bone('Head')
-        # A wide padded hood rim caps the hairline.
-        m.loft([(1.974,.407,.349,0,.048),(2.049,.426,.381,0,.034),
-                (2.13,.364,.322,0,-.015),(2.189,.263,.222,0,-.023),(2.222,.05,.046,0,-.06)],coat,28,.86)
+        m.loft([(1.769,.348,.325,0,-.009),(1.784,.367,.37,0,-.025),
+                (1.853,.377,.389,0,-.038),(1.872,.37,.371,0,-.035)],shadow,32,.83)
+        m.loft([(1.78,.366,.37,0,-.024),(1.8,.376,.38,0,-.026)],trim,32,.82)
+        m.bone('Pom','Head',(0,1.985,-.12))
+        m.band(0,2.052,-.131,.118,.118,.103,jersey,18,.015)
+        o((0,2.153,-.17),(.191,.139,.178),hair,(-13,0,0),22,12,.82)
+        for i in (-1,1):
+            o((i*.087,2.135,-.114),(.078,.112,.106),light,(9,0,i*19),13,9)
     else:
-        # A chilli-red pom hat worn cocked above one eyebrow.
-        o((0,1.699,-.074),(.474,.324,.392),hair,n=28,m=15,shape=.88)
-        for side,key in ((-1,'L'),(1,'R')):
-            m.bone('Ear'+key,'Head',(side*.411,1.585,.037))
-            o((side*.445,1.577,.039),(.077,.105,.064),skin,n=15,m=9)
-            m.bone('Head')
-            o((side*.403,1.744,.109),(.085,.155,.164),hair,(0,0,side*4),16,11,.88)
-        o((-.182,1.894,.306),(.219,.091,.104),hair,(0,0,14),20,12)
-        o((.144,1.881,.326),(.186,.085,.09),hair,(0,0,-22),19,11)
-        o((.334,1.85,.209),(.102,.121,.09),hair,(0,0,25),16,10)
-        m.loft([(-.05,.468,.411,0,0),(.04,.479,.429,0,0),(.152,.415,.401,-.015,0),
-            (.257,.319,.31,-.049,0),(.329,.222,.213,-.080,0),(.373,.086,.089,-.131,0)],
-            coat,32,.92,(0,0,-7),(0,1.908,.003))
-        m.loft([(-.096,.463,.422,0,0),(-.068,.505,.46,0,0),
-            (.058,.512,.465,0,0),(.093,.472,.431,0,0)],'f93531',32,.89,(0,0,-7),(0,1.942,.019))
-        m.bone('Pom','Head',(-.094,2.222,-.007))
-        o((-.119,2.322,-.007),(.144,.142,.147),scarf,n=22,m=13)
-        m.bone('Head')
-
-    eye_y=1.583 if blue else 1.58
-    for side,key in ((-1,'L'),(1,'R')):
-        ex=side*.159
-        ez=face_z(ex,eye_y)
-        m.bone('Eyes'+key,'Head',(ex,eye_y,ez))
-        o((ex,eye_y,ez),(.044,.083,.022),gloss(coal,72),(0,side*11,0),16,10,.9)
-        o((ex-.009,eye_y+.034,ez+.018),(.012,.015,.008),snow,n=9,m=6)
-        m.bone('Brow'+key,'Head',(ex,eye_y+.134,ez))
-        m.tube([(ex+side*k,eye_y+.137+.006*cos(k*30)+side*k*(.22 if not blue else -.035),
-            face_z(ex+side*k,eye_y+.14)+.002) for k in (-.047,0,.047)],[.009,.014,.009],hair,8,3)
-        m.bone('Head')
-        cheek_x=side*.273
-        o((cheek_x,1.494,face_z(cheek_x,1.494)),(.056,.026,.009),blush,
-            (9,side*28,0),14,7)
-    m.bone('Jaw','Head',(0,1.432,face_z(0,1.432)))
-    m.tube([(k,1.431+(.018 if blue else .026)*(k/.065)**2,face_z(k,1.438)+.008)
-        for k in (-.065,-.036,0,.036,.065)],[.009,.011,.012,.011,.009],coal,8,3)
+        m.loft([(-.049,.351,.343,0,-.019),(-.035,.37,.367,0,-.024),
+                (.049,.378,.382,0,-.034),(.063,.371,.368,0,-.038)],
+                glove,32,.85,(0,0,4),(0,1.816,.002))
+        m.bone('Pom','Head',(.012,1.89,.13))
+        for i in range(4):
+            x=-.245+.137*i
+            height=[.19,.257,.298,.233][i]
+            y=1.829+abs(i-2)*.012
+            m.loft([(y,.081,.121,x,.131),(y+.062,.124,.19,x,.173),
+                    (y+height*.64,.121,.163,x+.006,.125),
+                    (y+height*.85,.087,.104,x+.082,.061),
+                    (y+height,.014,.014,x+.138,-.035)],hair if i!=1 else light,16,.9)
+    m.bone('Head')
+    # Set the eyes into the face instead of painting a smile or cheek dots.
+    for s,key in ((-1,'L'),(1,'R')):
+        x=s*.136;y=1.593;z=face_z(x,y)
+        m.bone('Eyes'+key,'Head',(x,y,z))
+        o((x,y,z-.003),(.081,.037,.019),snow,(0,s*15,s*10),20,10,.83)
+        px=x-s*.011
+        o((px,y,face_z(px,y)+.012),(.031,.038,.012),ink,(0,s*14,0),14,9)
+        o((px-.008,y+.009,face_z(px,y)+.023),(.007,.008,.005),snow,n=9,m=6)
+        eyelid=[(x+s*d,y+h,face_z(x+s*d,y+h)+.009)
+                for d,h in [(-.077,.001),(-.029,.027),(.035,.037),(.089,.036)]]
+        m.tube(eyelid,[.005,.011,.011,.004],ink,7,3)
+        m.bone('Brow'+key,'Head',(x,y+.064,z))
+        brow=[(x+s*d,y+h,face_z(x+s*d,y+h)+.011)
+              for d,h in [(-.091,.038),(-.055,.045),(.037,.086),(.077,.091),(.104,.076)]]
+        m.tube(brow,[.011,.024,.021,.018,.005],ink,9,2)
+    m.bone('Head')
+    o((0,1.533,.307),(.034,.041,.031),skin,(13,0,0),14,9,.92)
+    m.bone('Jaw','Head',(0,1.448,face_z(0,1.448)))
+    path=[(-.078,-.009),(-.036,.001),(.023,.003),(.076,.002 if blue else -.007)]
+    m.tube([(x,1.448+y,face_z(x,1.448+y)+.008) for x,y in path],
+           [.005,.009,.009,.004],ink,8,3)
     return m

@@ -8,7 +8,7 @@ namespace Brrcade
         Free, Punch, Kick, Grab, Slam, Hold, Held, Launch, Thrown, Hit, Down,
         Rise, Guard, Block, Break, Finish, Finished, Win, Lose, Draw
     }
-    public enum Impact { None, Connect, Boot, Catch, Crash, Tumble, Escape, Parry, Miss, Knockout }
+    public enum Impact { None, Connect, Boot, Catch, Crash, Tumble, Escape, Parry, Miss, Knockout, Burst, Counter }
 
     // Snapshot layout is defined by Akhada.cpp::expose(). A live client only
     // reads these fields. Practice copies them from the same native rules.

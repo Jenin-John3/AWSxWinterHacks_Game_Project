@@ -188,6 +188,8 @@ namespace Brrcade
             if(move)Drive();else ResetInput();
             if(sheet==Sheet.None && !Placed && (frame.phase==2 || Fan && frame.phase==1))Rotate();
             Vector2 direction=move?court.ToRing(stick):Vector2.zero;
+            if(move && !Solo)court.Motion.Read(Seat,direction,button,Now,link.Travel);
+            else court.Motion.Clear();
             if(Solo){
                 if(!LocalPause)bot.Update(delta,direction,button);
             }else if(!Fan)link.Input(direction,button);

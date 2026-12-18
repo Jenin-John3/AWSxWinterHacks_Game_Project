@@ -39,7 +39,7 @@ namespace Brrcade
                     heard[i]=p.Stamp;
                     var hit=p.Event;
                     Cue noise=hit switch{
-                        Impact.Catch=>Cue.Catch,Impact.Miss=>Cue.Swish,Impact.Connect=>Cue.Punch,Impact.Boot=>Cue.Kick,
+                        Impact.Catch=>Cue.Catch,Impact.Miss or Impact.Burst=>Cue.Swish,Impact.Counter=>Cue.Kick,Impact.Connect=>Cue.Punch,Impact.Boot=>Cue.Kick,
                         Impact.Crash or Impact.Tumble or Impact.Knockout=>Cue.Slam,Impact.Parry=>Cue.Block,_=>Cue.Pop
                     };
                     if(hit==Impact.Connect || hit==Impact.Boot){
@@ -51,7 +51,8 @@ namespace Brrcade
                     if(Seat==i && hit!=Impact.Miss)sound.Rumble(noise==Cue.Slam?3:2);
                     if(p.Damage>0 && i==Seat)spentGlow=Now+.17f;
                     verdict[i]=hit switch{
-                        Impact.Escape=>"ESCAPE",Impact.Parry=>"BLOCK",Impact.Catch=>"HOLD",Impact.Miss=>"",
+                        Impact.Burst=>"DASH",Impact.Counter=>"COUNTER",Impact.Escape=>"ESCAPE",
+                        Impact.Parry=>p.Chain==5?"PARRY":"BLOCK",Impact.Catch=>"HOLD",Impact.Miss=>"",
                         Impact.Crash=>"SLAM",Impact.Tumble=>"THROW",_=>p.Damage>0?"-"+p.Damage:""
                     };
                     fadeUntil[i]=Now+.58f;
@@ -127,6 +128,7 @@ namespace Brrcade
             if(p.Action==Move.Held)advice="TAP ESCAPE";
             else if(p.Action==Move.Hold)advice=p.Energy>=20?frame.Side(1-Seat).Health<=30?"TAP FINISH!":"SLAM OR THROW":"TAP THROW";
             else if(p.Action==Move.Finish)advice="THE AVALANCHE!";
+            else if(p.Chain==5 && p.Energy>=Gear.Energy(kit,1))advice="QUICK HIT TO COUNTER";
             else if(p.Combo==2){advice=heavy+" TO FINISH THE COMBO";sawCombo=true;}
             else if(p.Energy<Gear.Energy(kit,1))advice="REST OR FIND CHAI";
             else if(into<.69f)advice="FIGHT!";
@@ -134,6 +136,7 @@ namespace Brrcade
                 if(into<3.7f)advice=kit==Gear.Spear?"KEEP A GAP AND TAP JAB":"MOVE CLOSE AND TAP "+quick;
                 else if(into<7.5f && !sawCombo)advice="TRY "+quick+", "+quick+", "+heavy;
                 else if(into<11)advice="PULL AWAY TO GUARD";
+                else if(into<14)advice="FLICK TWICE TO DASH";
                 else {tipped=true;Save("coached",true);}
             }
             if(advice==null && frame.Seconds==15)advice="DEEP FREEZE!";

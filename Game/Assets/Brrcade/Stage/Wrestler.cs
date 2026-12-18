@@ -81,13 +81,13 @@ namespace Brrcade
         public void Display(float clock,float excitement=0,int kit=0,bool mirror=false){
             MoveSpeed=0;placed=false;
             var s=Idle(clock);
-            s.look+=Sin(clock*1.05f)*8;s.tilt+=4*Cos(clock);
+            s.look+=Sin(clock*1.05f)*5;s.tilt+=2*Cos(clock);
             if(kullu){
                 float pump=.28f+.18f*Sin(clock*2.6f);
-                s.r=V(.48f,1.19f+pump*.18f,.36f);
-                s.l=V(-.47f,.82f,.34f);s.turn=-8;s.roll=6;
+                s.r=V(.33f,1.232f+pump*.22f,.366f);
+                s.l=V(-.37f,1.01f,.461f);s.turn=-15;s.look=12;s.roll=3;
             }else{
-                s.l=V(-.39f,1.17f+.04f*Sin(clock*3),.48f);s.r=V(.46f,.938f,.369f);s.turn=11;s.roll=-4;
+                s.l=V(-.25f,1.274f+.041f*Sin(clock*3),.416f);s.r=V(.372f,1.11f,.468f);s.turn=17;s.look=-14;s.roll=-4;
             }
             Celebrate(ref s,kit==0?excitement:0,clock);
             Armed(ref s,kit,Move.Free,clock,0,0,3,true,mirror);
@@ -96,28 +96,31 @@ namespace Brrcade
         Stance Idle(float t){
             float pulse=Sin(t*(kullu?3.4f:4.2f));
             return new Stance{
-                l=V(-.335f,1.078f+pulse*.029f,.396f),r=V(.366f,1.016f-pulse*.023f,.342f),
-                left=V(-.227f,.16f,.133f),right=V(.23f,.16f,-.113f),
+                l=V(-.247f,1.265f+pulse*.034f,.469f),r=V(.307f,1.176f-pulse*.031f,.417f),
+                left=V(-.257f,.16f,.184f),right=V(.248f,.16f,-.164f),
                 le=V(0,-12,0),re=V(0,13,0),gl=V(-13,10,11),gr=V(-9,-9,-12),
-                crouch=.077f-.017f*pulse,lean=6+1.1f*pulse,turn=8,look=-7,roll=1.8f*Sin(t*1.82f),
+                crouch=.099f-.019f*pulse,lean=8+1.2f*pulse,turn=13,look=-11,roll=1.8f*Sin(t*1.82f),
                 nod=-3+2*pulse,side=.022f*Cos(t*2.3f),grin=.2f+.07f*pulse
             };
         }
-        public void Play(Frame game,int seat,float t,float dt,float elapsed,float packetAge=0)
+        public void Play(Frame game,int seat,float t,float dt,float elapsed,float packetAge=0,Footwork motion=null)
         {
             var p=game.Side(seat);
-            Vector3 goal=p.Position;
+            var velocity=p.Velocity;
+            Vector3 goal=motion!=null?motion.Preview(game,seat,packetAge,out velocity):p.Position;
+            bool mine=motion!=null && motion.Owns(seat);
             Quaternion aim=Quaternion.LookRotation(p.Forward);
             if(!placed || (visual-goal).sqrMagnitude>2.25f){visual=goal;facing=aim;placed=true;stamp=p.Stamp;}
             if(p.Stamp!=stamp){
                 stamp=p.Stamp;
                 if(p.Damage>0)flash=.58f;
             }
-            float blend=1-Exp(-dt*29);
+            float response=mine?62:motion!=null && (motion.Owns(0) || motion.Owns(1))?36:53;
+            float blend=1-Exp(-dt*response);
             visual=Vector3.Lerp(visual,goal,blend);
-            facing=Quaternion.Slerp(facing,aim,1-Exp(-dt*26));
+            facing=Quaternion.Slerp(facing,aim,1-Exp(-dt*37));
             Root.localPosition=visual;Root.localRotation=facing;
-            float speed=p.Velocity.magnitude;
+            float speed=velocity.magnitude;
             float walk=Clamp01(speed/1.45f);
             gait+=dt*(6.4f+speed*4.1f);
             var s=Idle(t);
@@ -151,15 +154,25 @@ namespace Brrcade
                 case Move.Free:
                 case Move.Guard:{
                     MoveSpeed=speed;
-                    Vector3 dir=Quaternion.Inverse(facing)*p.Velocity.normalized;
+                    Vector3 dir=Quaternion.Inverse(facing)*velocity.normalized;
                     float stride=Sin(gait)*walk;
-                    float step=p.Ice?.081f:.213f;
+                    float step=p.Ice?.12f:.246f;
                     float lift=p.Ice?.026f:.126f;
                     s.left+=dir*(step*stride)+Vector3.up*(lift*walk*Max(0,Cos(gait)));
                     s.right-=dir*(step*stride)-Vector3.up*(lift*walk*Max(0,-Cos(gait)));
                     s.l.z-=stride*.13f;s.r.z+=stride*.13f;
                     s.turn+=stride*9;s.lean+=walk*dir.z*10;
                     s.tilt-=walk*dir.x*12;s.rise+=.052f*Abs(stride);
+                    if(mine){
+                        float prep=motion.WindUp(seat,out int strike);
+                        if(prep>0 && !p.Safe && p.Energy>=Gear.Energy(kit,strike)){
+                            s.crouch+=.052f*prep;s.turn-=12f*prep;s.l.z-=.113f*prep;
+                            s.lean+=3.2f*prep;
+                        }
+                    }
+                    if(p.Velocity.sqrMagnitude>26f){
+                        s.crouch+=.115f;s.lean+=14*dir.z;s.tilt-=13*dir.x;
+                    }
                     if(state==Move.Guard){
                         s.lean=-9;s.crouch=.105f;
                         s.l=V(-.168f,1.27f,.429f);s.r=V(.168f,1.27f,.429f);
@@ -172,8 +185,9 @@ namespace Brrcade
                     bool cross=p.Combo==1 && age<8 || p.Combo==2 && age>=8;
                     float d=cross?-1:1;
                     float wind=Bell(0,4,8,age),jab=Bell(3.6f,8.4f,19,age);
-                    s.turn+=d*(jab*29-wind*28);s.crouch+=.065f*wind;
-                    s.lunge+=.091f*jab;s.lean+=13*jab-10*wind;s.look-=s.turn*.6f;
+                    s.turn+=d*(jab*37-wind*31);s.crouch+=.078f*wind;
+                    if(p.Chain==6){s.crouch+=.083f*wind;s.rise+=.109f*jab;}
+                    s.lunge+=.143f*jab;s.lean+=16*jab-12*wind;s.look-=s.turn*.6f;
                     Vector3 glove=V(-d*(.19f-.072f*jab),1.105f+.037f*jab,.78f);
                     if(cross){s.r=Aim(s.r,glove,jab);s.r.z-=wind*.265f;s.gr=V(0,-4,14);}
                     else{s.l=Aim(s.l,glove,jab);s.l.z-=wind*.265f;s.gl=V(0,4,-14);}
@@ -304,8 +318,7 @@ namespace Brrcade
             jaw.localPosition=bindJaw+V(0,-.006f*s.grin,0);
             jaw.localScale=V(1+.18f*s.grin,1+.46f*s.grin,1);
             scarf.localRotation=E(16*Sin(t*4)+s.lean,13*Sin(t*3.8f),-9*Sin(t*5.3f));
-            if(kullu)tuft.localRotation=E(0,3.5f*Sin(t*5.2f),3.2f*Cos(t*6));
-            else tuft.localRotation=E(8*Sin(t*4.5f),26*Sin(t*2.38f),14*Cos(t*3.7f));
+            tuft.localRotation=E(2*Sin(t*4.5f),2*Sin(t*2.38f),2*Cos(t*3.7f));
             blink=Max(s.flinch,Bell(0,.074f,.17f,Repeat(t+(kullu?1.1f:2.3f),kullu?4.34f:3.42f)));
             for(int i=0;i<2;i++){
                 float k=i==0?-1:1;

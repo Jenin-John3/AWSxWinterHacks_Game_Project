@@ -64,6 +64,7 @@ namespace Brrcade
         public Camera Eye{get;private set;}
         public bool Economy;
         public Transform Mat=>mat;
+        public readonly Footwork Motion=new Footwork();
         public Vector2 ToRing(Vector2 dir)=>TableFrame.ToRing(dir,Eye.transform.rotation,mat.rotation);
         public Vector2 ToStick(Vector3 dir){
             var x=ToRing(Vector2.right);var y=ToRing(Vector2.up);var v=new Vector2(dir.x,dir.z);
@@ -102,7 +103,7 @@ namespace Brrcade
         }
         public void Reset(){
             yaw=0;pitch=30;distance=1;follow=Vector3.zero;round=-1;cheers=-1;
-            kick=0;poseChanged=true;
+            kick=0;poseChanged=true;Motion.Clear();
             powder.Clear();foreach(var actor in cast)actor.Snap();
         }
         public void Orbit(Vector2 delta,float zoom){
@@ -172,7 +173,7 @@ namespace Brrcade
                     single?previewGear:lobby && f!=null?f.Gear(side):0,lobby && side==0);
                 shadows[i].Draw(pos,.876f,.018f,.86f,a,.63f);
             }
-            float width=single?(previewGear!=0?3.41f:3.28f):3.69f;
+            float width=single?(previewGear!=0?3.37f:3.04f):3.48f;
             width*=Max(1,1.69f/studio.aspect);
             float fov=2*Atan(width*.5f/5.6f)*Rad2Deg;
             if(lobby)fov*=armed?1.17f:1.046f;
@@ -182,7 +183,7 @@ namespace Brrcade
         {
             Vector3 middle=Vector3.zero;
             float gap=3.04f,late=0,heading=yaw,tilt=pitch;
-            float height=.88f,span=5.43f;
+            float height=.88f,span=5.20f;
             if(f!=null){
                 var a=f.Side(0);var b=f.Side(1);
                 middle=(a.Position+b.Position)*.5f;
@@ -221,12 +222,16 @@ namespace Brrcade
             stamps[index]=p.Stamp;
             if(!fire || p.Event==Impact.None)return;
             if(p.Event==Impact.Miss){stands.Miss();return;}
-            bool heavy=p.Event==Impact.Crash || p.Event==Impact.Tumble || p.Event==Impact.Knockout;
+            if(p.Event==Impact.Burst){
+                for(int j=0;j<4;j++)powder.Trail(p.Position-p.Velocity*(j*.017f)+Vector3.up*.054f,p.Velocity);
+                return;
+            }
+            bool heavy=p.Event==Impact.Crash || p.Event==Impact.Tumble || p.Event==Impact.Knockout || p.Event==Impact.Counter || p.Event==Impact.Boot && p.Damage>=14;
             bool block=p.Event==Impact.Parry || p.Event==Impact.Escape;
             bool ground=heavy && (p.Action==Move.Down || p.Action==Move.Lose || p.Action==Move.Thrown || p.Action==Move.Finished);
             var where=p.Position+p.Forward*(ground?.06f:.39f)+Vector3.up*(ground?.13f:1.14f);
             powder.Burst(where,heavy,block,ground);
-            if(heavy || p.Damage>0)kick=Max(kick,heavy?.071f:.029f);
+            if(heavy || p.Damage>0)kick=Max(kick,heavy?.101f:.038f);
             stands.Hit(heavy);
         }
         void Action(Frame f,int hero,float elapsed,float t,float dt,float packetAge)
@@ -242,7 +247,7 @@ namespace Brrcade
                 var actor=cast[i^hero];var p=f.Side(i);
                 if(!actor.Root.gameObject.activeSelf)actor.Root.gameObject.SetActive(true);
                 shadows[i].Show(true);
-                actor.Play(f,i,t,dt,elapsed,packetAge);
+                actor.Play(f,i,t,dt,elapsed,packetAge,Motion);
                 React(i,p);
                 if(p.Action==Move.Launch || p.Action==Move.Finish || p.Action==Move.Slam)windup=true;
                 var pos=actor.Root.localPosition;

@@ -119,7 +119,9 @@ namespace Brrcade
         readonly InputPacket sample=new InputPacket();
         readonly Hello hello;
         string credential="";
-        float pingAt,sendAt,lastPacket,tryAt,offlineSince;
+        float pingAt,sentPing,sendAt,lastPacket,tryAt,offlineSince;
+        float rateTime,credits=12;
+        public float Travel{get;private set;}=.08f;
         int attempts;
         bool closed,background;
         int choice=-1; // -2 means editing, -1 means no outstanding intent
@@ -164,12 +166,21 @@ namespace Brrcade
         public void Input(Vector2 dir,int button){
             if(!Connected || !HasControl || State==null || !State.Playing)return;
             float now=Time.realtimeSinceStartup;
-            bool changed=(dir-prior).sqrMagnitude>.0006f;
-            if(button==0 && now<sendAt && !(changed && dir.sqrMagnitude<.0001f))return;
-            if(button==0 && !changed && dir.sqrMagnitude<.0001f && now<sendAt+.32f)return;
+            float change=(dir-prior).sqrMagnitude;
+            bool stop=dir.sqrMagnitude<.0001f;
+            bool edge=stop!=(prior.sqrMagnitude<.0001f);
+            // Starting, braking, reversing and pressing a button get priority.
+            // Save room for taps and ping even at a 120 Hz touch sample rate.
+            credits=Mathf.Min(12,credits+Mathf.Max(0,now-rateTime)*29);rateTime=now;
+            if(button==0){
+                if(credits<(edge?1:3))return;
+                if(!edge && now<sendAt && change<.34f)return;
+                if(!edge && change<.0016f && now<sendAt+(stop?.34f:.075f))return;
+            }
+            credits-=1;
             sample.x=Mathf.Clamp(dir.x,-1,1);sample.z=Mathf.Clamp(dir.y,-1,1);
             sample.b=button;sample.q++;
-            wire.Send(JsonUtility.ToJson(sample));prior=dir;sendAt=now+.052f;
+            wire.Send(JsonUtility.ToJson(sample));prior=dir;sendAt=now+.034f;
         }
         public void Focus(bool active){
             background=!active;
@@ -193,7 +204,14 @@ namespace Brrcade
                             Connected=true;attempts=0;offlineSince=0;
                             Code=m.code;Engine=m.cedar;credential=m.token??"";
                             HasControl=m.control;ControlPolicy=m.rule;FirstHero=m.hero;Layout=m.layout;
-                            pingAt=now+1.8f;
+                            pingAt=now+.16f;sentPing=0;credits=12;rateTime=now;
+                            prior=Vector2.zero;sendAt=0;
+                            break;
+                        case "pong":
+                            if(sentPing>0){
+                                float delay=Mathf.Clamp(now-sentPing,.018f,.16f);
+                                Travel=Mathf.Lerp(Travel,delay,.34f);sentPing=0;
+                            }
                             break;
                         case "s":
                             var f=JsonUtility.FromJson<Frame>(json);
@@ -214,7 +232,7 @@ namespace Brrcade
                     }
                 }catch(Exception){Fail("version");return;}
             }
-            if(Connected && now>=pingAt){Send("ping");pingAt=now+1.8f;}
+            if(Connected && now>=pingAt){sentPing=now;Send("ping");pingAt=now+1.8f;}
             if(now-lastPacket>(Connected?6f:12f))wire.Abort();
             if(wire.done || wire.Closed){
                 Connected=false;wire=null;

@@ -56,8 +56,39 @@ namespace Heisenet.Editor
             Require(Mathf.Abs(midpoint.position.x-.26f)<.0001f,"Midpoint is biased to point A");
             Debug.Log("PASS 1500 synthetic table transforms, independent view controls, midpoint, noise and relocalisation");
         }
+        public static void Movement(){
+            var f=new Frame{a=new float[64],round=1,phase=2};
+            f.a[8]=-1.52f;f.a[32]=1.52f;f.a[12]=1;f.a[36]=-1;f.a[15]=f.a[39]=100;
+            var helper=new Footwork();
+            var original=(float[])f.a.Clone();
+            var position=f.Side(0).Position;
+            foreach(int hz in new[]{30,60,120}){
+                foreach(float lag in new[]{.025f,.062f,.120f,.270f}){
+                    helper.Clear();
+                    for(int i=0;i<18;i++)helper.Read(0,Vector2.zero,0,(float)i/hz,lag);
+                    helper.Read(0,Vector2.right,1,18f/hz,lag);
+                    var first=helper.Preview(f,0,0,out var v);
+                    Require(first.x>position.x+.012f && v.x>1.8f,"First frame had no local movement");
+                    Require(helper.WindUp(0,out int hand)==1 && hand==1,"Input anticipation missing");
+                    for(int i=19;i<40;i++){
+                        helper.Read(0,Vector2.right,0,(float)i/hz,lag);
+                        var preview=helper.Preview(f,0,.048f,out v);
+                        Require((position-preview).magnitude<.431f && v.magnitude<4.29f,"Unbounded motion prediction");
+                    }
+                    Require(helper.Preview(f,0,.26f,out _)==position,"Stale network extrapolation");
+                    Require(helper.Preview(f,1,0,out _)==f.Side(1).Position,"Wrong player responded");
+                    f.a[16]=(int)Move.Held;
+                    Require(helper.Preview(f,0,0,out _)==position,"Predicted through grapple");
+                    f.a[16]=0;f.paused=1;
+                    Require(helper.Preview(f,0,.01f,out _)==position,"Predicted while paused");
+                    f.paused=0;
+                    for(int k=0;k<64;k++)Require(original[k]==f.a[k],"Modified authoritative state");
+                }
+            }
+            Debug.Log("PASS first-frame movement and bounded visual prediction at 30/60/120 Hz with 25/62/120/270 ms delay inputs");
+        }
         public static void Native(){
-            Alignment();
+            Alignment();Movement();
             var ring=new Practice();
             for(int n=0;n<48;n++){
                 int seat=n%2;
