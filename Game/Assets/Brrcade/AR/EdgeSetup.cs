@@ -26,7 +26,7 @@ namespace Brrcade
         public void UseEdge(){
             if(!Ready || !CanMeasure)return;
             warning=null;measured=false;Approximate=false;
-            canPlace=false;surface=reference=null;
+            canPlace=false;savedPlane=null;
             Step=joining || Step==Placement.EdgeSize?Placement.EdgeA:Placement.EdgeSize;
         }
         void EdgeAim(){
@@ -45,7 +45,7 @@ namespace Brrcade
                 Hint("Keep the phone still and tap the other end. Go back to redo A.");return false;
             }
             measured=true;warning=null;
-            A=a;B=b;surface=reference=null;
+            A=a;B=b;savedPlane=null;
             if(joining){
                 pose=TableFrame.Resolve(A,B,received);
                 Layout=(float[])received.Clone();Step=Placement.Review;

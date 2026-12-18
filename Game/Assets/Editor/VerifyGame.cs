@@ -68,6 +68,18 @@ namespace Heisenet.Editor
                 Require(SurfaceFit.FromEnds(firstRay,secondRay,length,out var ra,out var rb),"Known length missed");
                 Require(Vector3.Distance(ra,a)<.0001f && Vector3.Distance(rb,b)<.0001f,"Level edge inaccurate");
             }
+            var mat=new Vector3(.16f,.51f,-.23f);
+            var touchOrigin=new Vector3(.14f,.96f,-.58f);
+            var tap=mat+Vector3.left*.12f;
+            var finger=new Ray(touchOrigin,tap-touchOrigin);
+            var moved=new Ray(touchOrigin,tap-touchOrigin+new Vector3(.18f,0,.09f));
+            Require(SurfaceFit.Drag(finger,moved,mat,out var shift) &&
+                (shift-mat-new Vector3(.18f,0,.09f)).magnitude<.0001f,"Drag snapped to fingertip");
+            Require(shift.y==mat.y && SurfaceFit.Drag(moved,finger,shift,out var back) &&
+                (back-mat).magnitude<.0001f,"Desk height changed during drag");
+            Require(!SurfaceFit.Drag(finger,new Ray(touchOrigin,Vector3.forward),mat,out _) &&
+                !SurfaceFit.Drag(new Ray(touchOrigin,Vector3.up),moved,mat,out _),"Dragged into sky");
+            Debug.Log("PASS off-centre drag, fixed level, reversal and invalid ray rejection");
             var down=new Ray(Vector3.up*.46f,Vector3.down);
             Require(!SurfaceFit.FromEnds(down,down,.3f,out _,out _),"Parallel rays accepted");
             Require(!SurfaceFit.FromEnds(down,new Ray(Vector3.up,Vector3.up),.3f,out _,out _),"Ceiling edge accepted");

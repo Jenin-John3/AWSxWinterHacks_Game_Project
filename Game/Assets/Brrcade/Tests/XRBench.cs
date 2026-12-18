@@ -17,6 +17,8 @@ namespace Brrcade
         Vector3 referenceA,referenceB;
         bool secondView,sawGuide;
         int checks,trimStep;
+        float missedAt;
+        Vector3 chosenSpot;
         float[] oldLayout;
         void VerifyTrim(){
             if(trimStep==0){
@@ -123,7 +125,20 @@ namespace Brrcade
                         dy=.07f*Cos(4*life)*scan;
                     }
                     Vector3 p=Quaternion.Euler(0,yaw*Rad2Deg,0)*new Vector3(0,.917f+dy,-.411f);
-                    virtualEye.transform.SetPositionAndRotation(p,Quaternion.LookRotation(new Vector3(0,.517f,0)-p));
+                    if(testKind=="xrspot" && lockTime==0){
+                        // Pan the centre beyond the back edge of the simulated
+                        // desk. Both the plane and raycasts are real XR data.
+                        p=new Vector3(.46f,.96f,-.395f);
+                        var at=new Vector3(missedAt>0?.775f:.437f,.50f,0);
+                        if(step!=Placement.Scan){
+                            p=new Vector3(.22f,.985f,-.38f);
+                            at=new Vector3(.22f,.50f,.084f);
+                        }
+                        if(missedAt==0){
+                            p.x+=.073f*Sin(3*life);p.y+=.06f*Cos(4*life);
+                        }
+                        virtualEye.transform.SetPositionAndRotation(p,Quaternion.LookRotation(at-p));
+                    }else virtualEye.transform.SetPositionAndRotation(p,Quaternion.LookRotation(new Vector3(0,.517f,0)-p));
                 }
             }
             if(life<.43f || Now-lastAction<.31f || Now<firstTap)return;
@@ -135,6 +150,43 @@ namespace Brrcade
                 if(step==Placement.Problem){Debug.LogError("XR unavailable "+table.Problem);return;}
                 if(!table.Ready)return;
                 if(secondView){MatchSpots(life,step);return;}
+                if(testKind=="xrspot"){
+                    if(step==Placement.Scan){
+                        if(missedAt==0){
+                            if(life>2.85f && table.AimReady){Snap("Centred");missedAt=Now;}
+                            return;
+                        }
+                        if(Now-missedAt<.45f)return;
+                        if(!table.NearbySpot(out chosenSpot))return;
+                        Snap("Nearby");PressAt(W-209,791);return;
+                    }
+                    if(step==Placement.Adjust && testStep==0){
+                        if(Vector3.Distance(chosenSpot,table.RingPose.position)>.01f ||
+                           Abs(table.RingPose.position.y-.5f)>.035f){
+                            Debug.LogError("The offered spot jumped off the desk");return;
+                        }
+                        Debug.Log("PASS panned past the desk and selected the visible tracked spot");
+                    }
+                    // After choosing the desk, force the original plane to
+                    // disappear. Drag, A and B must all keep the chosen level.
+                    table.WithoutDetectedSurfaces();
+                    if(step==Placement.PointA || step==Placement.PointB){
+                        bool a=step==Placement.PointA;
+                        Snap(a?"PointA":"PointB");
+                        if(!Project(new Vector3(a?-.15f:.15f,.50f,.212f),out var corner)){
+                            Debug.LogError("Ruler beyond view");return;
+                        }
+                        PressAt(corner.x,corner.y);return;
+                    }
+                    if(step==Placement.Review){
+                        if(Abs(table.MeasuredCm-30)>1){Debug.LogError("Incorrect projected ruler span");return;}
+                        if(Abs(table.A.y-chosenSpot.y)>.001f || Abs(table.B.y-chosenSpot.y)>.001f ||
+                           Abs(table.RingPose.position.y-chosenSpot.y)>.001f){
+                            Debug.LogError("A pin or drag fell off the selected level");return;
+                        }
+                        if(testStep==3)Debug.Log("PASS level preserved through drag, A and B after plane loss");
+                    }
+                }
                 if(testKind=="xredge"){
                     if(life<2.6f)return;
                     if(step==Placement.Scan){Snap("BlankDesk");PressAt(176,789);return;}
@@ -168,7 +220,9 @@ namespace Brrcade
                     Snap("Preview");
                     if(testStep==0){
                         testStep++;lastAction=Now;
-                        input.Add(3,new Vector2(C+54,453),new Vector2(C,438),new Vector2(54,15),false,false);
+                        Vector2 delta=testKind=="xrspot"?new Vector2(-261,15):new Vector2(54,15);
+                        var start=new Vector2(C,438);
+                        input.Add(3,start+delta,start,delta,false,false);
                     }else if(testStep==1){
                         testStep++;lastAction=Now;
                         input.Add(1,new Vector2(C-102,446),new Vector2(C-120,455),new Vector2(18,-9),false,false);

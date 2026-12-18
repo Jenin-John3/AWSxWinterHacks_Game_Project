@@ -39,6 +39,16 @@ namespace Brrcade
             return true;
         }
 
+        // Move by the finger's displacement on the chosen level. The mat
+        // never jumps to the touch point or switches height during a drag.
+        public static bool Drag(Ray from,Ray to,Vector3 centre,out Vector3 result){
+            result=centre;
+            if(!Level(from,centre.y,out var a) || !Level(to,centre.y,out var b))return false;
+            var next=centre+TableFrame.Flat(b-a);
+            if(!float.IsFinite(next.sqrMagnitude) || (next-to.origin).sqrMagnitude>36f)return false;
+            result=next;return true;
+        }
+
         // A small, well-spread patch of real AR feature points can be useful
         // before ARCore classifies a whole plane. Never accept a solitary hit,
         // a line of points along a wall or evidence far from the target.

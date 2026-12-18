@@ -28,7 +28,9 @@ namespace Brrcade
         ARRaycastManager rays;
         ARAnchorManager anchors;
         ARAnchor anchor;
-        ARPlane surface,reference;
+        ARPlane savedPlane;
+        Vector3 savedLocal;
+        float savedAt;
         readonly List<ARRaycastHit> hits=new List<ARRaycastHit>(12);
         Pose pose,filtered;
         Vector3 anchorOffset;
@@ -70,10 +72,11 @@ namespace Brrcade
         public bool HasPlane=>canPlace;
         public int Outline(Vector3[] vertices)
         {
-            if(!Ready || !planes || !Eye)return 0;
+            if(!Ready || !planes || !planes.enabled || !Eye)return 0;
             ARPlane chosen=null;float best=float.MaxValue;
             foreach(var item in planes.trackables){
                 if(!Horizontal(item) || !item.boundary.IsCreated || item.boundary.Length<3)continue;
+                if(Step==Placement.Scan && savedPlane && Time.unscaledTime-savedAt<=3 && item!=savedPlane)continue;
                 var pc=Eye.WorldToViewportPoint(item.center);
                 if(pc.z<.12f || pc.z>6)continue;
                 float cost=(pc.x-.5f)*(pc.x-.5f)+(pc.y-.5f)*(pc.y-.5f)+pc.z*.025f;
@@ -239,7 +242,7 @@ namespace Brrcade
             if(ARSession.state==ARSessionState.Unsupported){Fail("This device could not start AR tracking.");return;}
             if(!Tracking){
                 if(lostAt==0)lostAt=Time.unscaledTime;
-                canPlace=false;ClearPatch();
+                canPlace=false;savedPlane=null;ClearPatch();
                 return;
             }
             if(Confirmed){
@@ -249,14 +252,19 @@ namespace Brrcade
             }
             lostAt=0;
             if(Measuring){EdgeAim();return;}
-            if((Step==Placement.Scan || Step==Placement.PointA || Step==Placement.PointB) && (!canPlace || Time.frameCount%2==0)){
+            if(Step==Placement.Scan || Step==Placement.PointA || Step==Placement.PointB){
                 canPlace=Spot(Eye.pixelRect.center,out aim,out var target);
-                if(!canPlace && (Step==Placement.Scan || Step==Placement.PointA)){
+                bool scanning=Step==Placement.Scan || Step==Placement.PointA && joining;
+                if(scanning && !target){
                     var look=Eye.ScreenPointToRay(Eye.pixelRect.center);
                     FindPatch(look);
                     canPlace=PatchHit(look,out aim);
                 }
-                Approximate=canPlace && !target && Step!=Placement.PointB;
+                Approximate=scanning && canPlace && !target;
+                if(Step==Placement.Scan && target && !NearbySpot(out _)){
+                    savedPlane=target;savedAt=Time.unscaledTime;
+                    savedLocal=target.transform.InverseTransformPoint(aim);
+                }
             }
         }
         static bool Horizontal(ARPlane item)=>item && !item.subsumedBy &&
@@ -311,29 +319,41 @@ namespace Brrcade
             return plane;
         }
         bool Spot(Vector2 screen,out Vector3 p,out ARPlane plane){
-            // Once a tracked surface is known at A, the second gesture can
-            // establish a direction on that level even at the very edge of
-            // a table. B is a reference direction, never a second anchor.
-            if(measured && Step==Placement.Adjust){
-                plane=null;return SurfaceFit.Level(Eye.ScreenPointToRay(screen),A.y,out p);
-            }
-            if(Step==Placement.PointB){
-                if(reference && reference.subsumedBy)reference=reference.subsumedBy;
-                if(!reference || Horizontal(reference)){
-                    var ray=Eye.ScreenPointToRay(screen);
-                    if(ray.direction.y<-.12f && new Plane(Vector3.up,A).Raycast(ray,out float distance) &&
-                       distance>.08f && distance<6){
-                        p=ray.GetPoint(distance);plane=reference;
-                        if((p-A).sqrMagnitude<=(joining?30.25f:1.56f))return true;
-                    }
-                }
-            }
-            if((Step==Placement.Adjust || Step==Placement.PointA && !joining) && !surface){
-                // Drag on the chosen level even when a patch leaves the view.
-                plane=null;
-                return SurfaceFit.Level(Eye.ScreenPointToRay(screen),pose.position.y,out p);
-            }
+            // After selecting a level there is no need to discover another plane.
+            // Project both reference taps onto it, even near a real edge where
+            // a new raycast could see the floor instead of the desk.
+            plane=null;
+            if(Step==Placement.PointB || Step==Placement.PointA && !joining)
+                return SurfaceFit.Level(Eye.ScreenPointToRay(screen),Step==Placement.PointB?A.y:pose.position.y,out p);
             return Hit(screen,out p,out plane);
+        }
+        // Losing the centre ray for an instant should not lose a real surface.
+        // Only offer a point that can still be verified on its tracked plane.
+        // Never substitute this point for a guest's landmark or an arbitrary tap.
+        public bool NearbySpot(out Vector3 spot){
+            spot=default;
+            if(Step!=Placement.Scan || !Ready || !planes || !planes.enabled ||
+                Time.unscaledTime-savedAt>3 || !Horizontal(savedPlane))return false;
+            Vector3 p=savedPlane.transform.TransformPoint(savedLocal);
+            // Looking just past a desk often yields a valid floor hit. Keep
+            // the recently aimed-at desk available while it is in view. A
+            // direct tap on a different surface still selects that surface.
+            if(canPlace && aim.y>=p.y-.08f)return false;
+            Vector3 v=Eye.WorldToViewportPoint(p);
+            if(v.z<.12f || v.z>6 || v.x<.13f || v.x>.87f || v.y<.23f || v.y>.77f ||
+               !NearBoundary(savedPlane,p))return false;
+            var pixel=Eye.WorldToScreenPoint(p);
+            if(!Hit(pixel,out var check,out var plane) || plane!=savedPlane ||
+               (check-p).sqrMagnitude>.025f*.025f)return false;
+            spot=check;return true;
+        }
+        public void UseNearbySpot(){
+            if(NearbySpot(out var p))PreviewAt(p);
+        }
+        public void DragPreview(Vector2 previous,Vector2 current){
+            if(Step!=Placement.Adjust || !Ready)return;
+            if(SurfaceFit.Drag(Eye.ScreenPointToRay(previous),Eye.ScreenPointToRay(current),pose.position,out var p))
+                pose.position=p;
         }
         public void ManualPlacement(){
             if(!joining || !Displaying || Step==Placement.Anchoring)return;
@@ -353,20 +373,18 @@ namespace Brrcade
             var centre=TableFrame.Resolve(A,B,received).position;
             pose.position=centre+Vector3.ClampMagnitude(pose.position+delta-centre,Mathf.Max(.18f,Width*.45f));
         }
-        public void Tap(Vector2 point,bool drag=false)
+        public void Tap(Vector2 point)
         {
-            if(Ready && Measuring && !drag){EdgeTap(point);return;}
-            if(!Ready || (Step!=Placement.Scan && Step!=Placement.Adjust &&
-                Step!=Placement.PointA && Step!=Placement.PointB))return;
-            if(drag && Step!=Placement.Adjust)return;
-            if(!Spot(point,out var p,out var plane)){
-                if(!drag)Hint("Move sideways to scan. Aim for a green circle.");
+            if(Ready && Measuring){EdgeTap(point);return;}
+            if(!Ready || (Step!=Placement.Scan && Step!=Placement.PointA && Step!=Placement.PointB))return;
+            if(!Spot(point,out var p,out _)){
+                Hint(Step==Placement.PointB || Step==Placement.PointA && !joining?
+                    "Look down at the same level as the mat.":"Move sideways to scan. Aim for a green circle.");
                 return;
             }
             warning=null;
             if(Step==Placement.PointA){
-                if(!joining && Mathf.Abs(p.y-pose.position.y)>.05f){Hint("Mark a point on the ring's surface.");return;}
-                A=p;reference=plane;canPlace=false;Step=Placement.PointB;return;
+                A=p;canPlace=false;Step=Placement.PointB;return;
             }
             if(Step==Placement.PointB){
                 if(joining){
@@ -378,7 +396,7 @@ namespace Brrcade
                 B=p;
                 if(joining){
                     pose=TableFrame.Resolve(A,B,received);
-                    surface=plane;Layout=(float[])received.Clone();
+                    Layout=(float[])received.Clone();
                 }else{
                     Layout=TableFrame.Encode(A,B,pose,Width);
                     if(Mathf.Abs(Layout[2])>5 || Mathf.Abs(Layout[3])>5){
@@ -387,14 +405,15 @@ namespace Brrcade
                 }
                 Step=Placement.Review;return;
             }
-            surface=plane;
-            if(Step==Placement.Scan){
-                Vector3 to=TableFrame.Flat(p-Eye.transform.position);
-                if(to.sqrMagnitude<.001f)to=TableFrame.Flat(Eye.transform.forward);
-                if(to.sqrMagnitude<.001f)to=Vector3.forward;
-                pose.rotation=Quaternion.LookRotation(to.normalized);
-            }
-            pose.position=p;Step=Placement.Adjust;
+            PreviewAt(p);
+        }
+        void PreviewAt(Vector3 p){
+            savedPlane=null;warning=null;
+            Vector3 to=TableFrame.Flat(p-Eye.transform.position);
+            if(to.sqrMagnitude<.001f)to=TableFrame.Flat(Eye.transform.forward);
+            if(to.sqrMagnitude<.001f)to=Vector3.forward;
+            pose=new Pose(p,Quaternion.LookRotation(to.normalized));
+            Step=Placement.Adjust;
         }
         public void TransformPreview(float scale,float degrees)
         {
@@ -464,7 +483,7 @@ namespace Brrcade
         {
             if(!Displaying || Step==Placement.Anchoring)return;
             if(anchor && anchors)anchors.TryRemoveAnchor(anchor);
-            anchor=null;canPlace=false;warning=null;Layout=null;lostAt=0;steady=false;ShowGuide=false;measured=false;Detectors(true);
+            anchor=null;savedPlane=null;canPlace=false;warning=null;Layout=null;lostAt=0;steady=false;ShowGuide=false;measured=false;Detectors(true);
             Step=joining && Pairs?Placement.PointA:Placement.Scan;
         }
         public void BackOne(){
@@ -497,17 +516,19 @@ namespace Brrcade
                     if(Step==Placement.EdgeA)return joining?"Tap the host’s A. Keep both ends in view.":"Tap one end. Keep the whole edge in view.";
                     return "Hold still. Tap the other end at B.";
                 }
+                if(!canPlace && (Step==Placement.PointA && !joining || Step==Placement.PointB))
+                    return "Tilt down to see the same level as the mat.";
                 if(Approximate && (Step==Placement.Scan || Step==Placement.PointA))
                     return Step==Placement.Scan?"Level patch found. Check the height before locking.":"Mark A on this level patch.";
-                if(!canPlace && (Step==Placement.Scan || Step==Placement.PointA) && Time.unscaledTime-started>6){
+                if(!canPlace && (Step==Placement.Scan || Step==Placement.PointA && joining) && Time.unscaledTime-started>6){
                     return ((int)((Time.unscaledTime-started)/4))%2==0?
                         "Tilt down and move sideways about 20 cm.":"Try the edge option on a plain surface.";
                 }
                 return Step switch{
                     Placement.Scan=>canPlace?byHand?"Tap where the host placed the centre.":"Surface found. Tap the table or use the crosshair.":"Move sideways over a desk or floor.",
-                    Placement.Adjust=>measured?"Drag the ring into place. Pinch to size. Twist to rotate.":joining?"Drag to move. Twist to rotate.":"Drag to move. Pinch to size. Twist to rotate.",
-                    Placement.PointA=>joining?"Tap A first. Match the host’s gold pin.":"Tap A at one end of a book or mat edge.",
-                    Placement.PointB=>joining?"Tap the host’s B near the blue arc, "+SpanCm+" cm from A.":"Tap B at the other end of the same edge.",
+                    Placement.Adjust=>joining?"Drag on this level. Twist to rotate.":"Drag on this level. Pinch to size. Twist to rotate.",
+                    Placement.PointA=>joining?"Tap A first. Match the host’s gold pin.":"For A, tap a book corner or a tile joint.",
+                    Placement.PointB=>joining?"Tap the host’s B near the blue arc, "+SpanCm+" cm from A.":"Tap B along the same edge, on this level.",
                     Placement.Review=>joining?"Drag to fine-tune. Twist to line up the sides.":"Check the ring. Show A and B in the lobby.",
                     Placement.Anchoring=>"Hold still while the ring settles…",
                     _=>"Ring locked"
@@ -526,7 +547,7 @@ namespace Brrcade
             // ARAnchor.OnDisable talks to its manager. Disable the anchor
             // while the manager and its subsystem are still alive.
             if(anchor && anchors && anchors.isActiveAndEnabled)anchor.gameObject.SetActive(false);
-            anchor=null;surface=null;reference=null;
+            anchor=null;savedPlane=null;
             if(originRoot){originRoot.SetActive(false);Destroy(originRoot);}
             if(sessionRoot){sessionRoot.SetActive(false);Destroy(sessionRoot);}
             ReleaseProvider();

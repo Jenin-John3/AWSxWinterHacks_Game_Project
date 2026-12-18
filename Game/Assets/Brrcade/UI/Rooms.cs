@@ -276,14 +276,22 @@ namespace Brrcade
             if(step==Placement.EdgeSize){EdgeOptions();return;}
             float top=Min(960,W-577);
             ui.Box(C-top*.5f,40,top,91,Alpha(Deep,.935f),29);
-            string guide=edge && table.Ready?(table.EdgeLength*100).ToString("0.#")+" cm   /   "+table.Guidance:table.Guidance;
+            Vector2 spot=default;
+            bool nearby=table.NearbySpot(out var world) && Project(world,out spot);
+            string guide=nearby?"Surface still in view. Tap the green spot to place.":edge && table.Ready?(table.EdgeLength*100).ToString("0.#")+" cm   /   "+table.Guidance:table.Guidance;
             ui.Mid(guide,C,83,31,Paper,Face.Bold,top-38);
-            if(table.Ready && (step==Placement.Scan || step==Placement.PointA))SurfaceHint();
+            if(table.Ready && (step==Placement.Scan || step==Placement.PointA && table.IsGuest))SurfaceHint();
             if(table.Ready && step==Placement.PointB && table.IsGuest)DistanceArc();
             if(!table.Ready || step==Placement.Scan || marks){
                 Color target=table.HasPlane?Mint:Paper;
-                if(step==Placement.PointB && table.HasPlane && !table.AimMatches)target=Gold;
+                if(step==Placement.PointA && !table.IsGuest && table.HasPlane)target=Gold;
+                if(step==Placement.PointB && table.HasPlane)target=table.AimMatches?Sky:Gold;
                 var mid=new Vector2(input.PixelsWide*.5f-input.Area.xMin,input.Area.yMax-input.PixelsTall*.5f)/input.Scale;
+                if(nearby){
+                    mid=spot;target=Mint;
+                    ui.Dot(mid.x,mid.y,74,Alpha(Deep,.72f));
+                    ui.Dot(mid.x,mid.y,38,Mint,6);
+                }
                 ui.Dot(mid.x,mid.y,74,Alpha(Night,.45f),7);
                 ui.Dot(mid.x,mid.y,72,target,3);ui.Dot(mid.x,mid.y,12,Night);ui.Dot(mid.x,mid.y,8,target);
                 if(step==Placement.PointB && table.HasPlane){
@@ -295,12 +303,13 @@ namespace Brrcade
             if(table.FirstEnd(out var firstEnd) && Project(firstEnd,out var screen))Pin(screen,"A",Gold);
             if(marks || step==Placement.Scan || locked){
                 string line=marks?(table.IsGuest?(step==Placement.PointA?"Ask the host to tap Show A + B.":"Match the same edge, in the same order."):
-                    "Choose a clear edge at least 25 cm long."):
+                    "Use two fixed corners your friend can find."):
                     locked?"Keep the ring in view.":table.Manual?"Stand beside the host and face the same way.":
                     "Green dots show the surface. Check the space is clear.";
                 bool offer=table.CanMeasure && (step==Placement.Scan || step==Placement.PointA && table.IsGuest);
                 bool shortcut=marks && table.IsGuest && !edge;
                 if(offer && shortcut)line="Mark the host’s gold A.";
+                else if(nearby)line="Check the spot is on the right surface.";
                 else if(offer && !table.HasPlane)line="No green dots? Use an edge of known length.";
                 else if(offer && table.Approximate)line="Check this is the table before you continue.";
                 float left=shortcut && offer?665:shortcut || offer?359:50,right=locked?W-50:W-383;
@@ -316,9 +325,10 @@ namespace Brrcade
                    shortcut?"MATCH EDGE":"USE AN EDGE","Orbit",Dye.Ice,table.Ready,27)){
                     table.UseEdge();return;
                 }
-                string label=marks?(step==Placement.PointA || step==Placement.EdgeA?"MARK A":"MARK B"):"PLACE HERE";
-                if(!locked && ui.Button(W-366,743,321,95,label,"Check",Dye.Sun,table.AimReady,32)){
-                    table.MarkCentre();return;
+                string label=marks?(step==Placement.PointA || step==Placement.EdgeA?"MARK A":"MARK B"):nearby?"USE SPOT":"PLACE HERE";
+                if(!locked && ui.Button(W-366,743,321,95,label,"Check",Dye.Sun,nearby || table.AimReady,32)){
+                    if(nearby)table.UseNearbySpot();else table.MarkCentre();
+                    return;
                 }
             }
             if(adjust || review){
@@ -349,10 +359,14 @@ namespace Brrcade
             }
             // The first or last finger of a pinch must never teleport the mat.
             if(pinchActive)return;
-            if(!adjust && !review && a.began){table.Tap(input.ToScreen(a.at));return;}
+            if(!adjust && !review && a.began){
+                if(nearby && (a.at-spot).sqrMagnitude<=50*50)table.UseNearbySpot();
+                else table.Tap(input.ToScreen(a.at));
+                return;
+            }
             if(a.began || a.delta.sqrMagnitude<.36f || (a.at-a.start).sqrMagnitude<36)return;
             if(review)table.FineTune(input.ToScreen(a.at-a.delta),input.ToScreen(a.at));
-            else if(adjust)table.Tap(input.ToScreen(a.at),true);
+            else if(adjust)table.DragPreview(input.ToScreen(a.at-a.delta),input.ToScreen(a.at));
         }
         void TrackingLost(){
             ui.Box(C-552,339,1104,180,Alpha(Night,.95f),28);
