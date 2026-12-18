@@ -37,7 +37,24 @@ namespace Heisenet.Editor
             Require(!TableFrame.Pair(Vector3.zero,Vector3.right*.08f,0,out _),"Short baseline");
             Require(!TableFrame.Pair(Vector3.zero,Vector3.right,.45f,out _),"Scale discrepancy");
             Require(!TableFrame.Pair(Vector3.zero,Vector3.one,0,out _),"Different heights");
-            Debug.Log("PASS 1500 synthetic table transforms and independent view controls");
+            Require(TableFrame.Direction(Vector3.zero,Vector3.right*.32f,.4f,out var guided) &&
+                Mathf.Abs(guided.x-.4f)<.0001f,"Missing directional assist");
+            Require(!TableFrame.Direction(Vector3.zero,Vector3.right*.08f,.4f,out _),"Accepted wrong endpoint");
+            Require(!TableFrame.Direction(Vector3.zero,Vector3.one,.4f,out _),"Accepted mismatched height");
+            var originPose=new Pose(Vector3.zero,Quaternion.identity);
+            var jitter=new Pose(.0015f*Vector3.forward,Quaternion.Euler(0,.15f,0));
+            var clean=TableFrame.Steady(originPose,jitter,1/60f);
+            Require(clean.position==Vector3.zero && clean.rotation==Quaternion.identity,"Tiny jitter got through");
+            var drift=new Pose(.018f*Vector3.back,Quaternion.Euler(0,2,0));
+            clean=TableFrame.Steady(originPose,drift,1/60f);
+            Require(clean.position.z<0 && clean.position.z>-.018f,"Drift was not smoothed");
+            for(int j=0;j<60;j++)clean=TableFrame.Steady(clean,drift,1/60f);
+            Require((drift.position-clean.position).magnitude<.002f && Quaternion.Angle(clean.rotation,drift.rotation)<.25f,"Drift was ignored");
+            var jump=new Pose(.14f*Vector3.right,Quaternion.Euler(0,17,0));
+            Require(TableFrame.Steady(clean,jump,1/60f).position==jump.position,"Relocalisation lagged behind");
+            var midpoint=TableFrame.Resolve(Vector3.zero,Vector3.right*.52f,new[]{.42f,.5f,.25f,0,0});
+            Require(Mathf.Abs(midpoint.position.x-.26f)<.0001f,"Midpoint is biased to point A");
+            Debug.Log("PASS 1500 synthetic table transforms, independent view controls, midpoint, noise and relocalisation");
         }
         public static void Native(){
             Alignment();

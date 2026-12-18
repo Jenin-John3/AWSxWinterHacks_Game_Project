@@ -130,13 +130,15 @@ namespace Brrcade
             ui.Label("3D ARENA",b+148,248,a-175,53,Paper,Face.Title);
             ui.Label("Place the ring on a real desk or floor.",x+43,331,a-65,30,Paper);
             ui.Label(local?"The host chose 3D. Place your own ring.":Solo?"Move around it to change your view.":Remote?"Tap the host’s two landmarks in order.":"Choose two landmarks for friends to tap.",x+43,380,a-63,28,Dull,Face.Copy);
-            ui.Label("Camera required. Alignment is experimental.",x+43,443,a-62,25,Frost,Face.Copy);
+            ui.Label("Camera required. Shared alignment is in beta.",x+43,443,a-62,25,Frost,Face.Copy);
             ui.Label("Fight in the mountain village.",b+43,331,a-63,30,Paper);
             ui.Label("Swipe to orbit. Pinch to zoom.",b+43,380,a-63,29,Dull,Face.Copy);
             ui.Label("No camera or AR services needed.",b+43,443,a-63,25,Frost,Face.Copy);
             if(ui.Button(x+37,501,a-74,94,"OPEN CAMERA","Camera",Dye.Sun,true,37,true))ChooseAR();
             if(ui.Button(b+37,501,a-74,94,"USE 3D","Play",Dye.Ice,true,37,true))Enter(false);
-            ui.Mid("Brrcade uses your rear camera for placement. Camera images stay on your device.",C,701,26,Paper,Face.Copy,w);
+            ui.Box(C-609,660,1218,65,Alpha(Deep,.91f),22);
+            ui.Icon("Lock",C-566,692,34,Mint);
+            ui.Mid("Your camera is for AR only. Brrcade never records or uploads your video.",C+29,690,28,Paper,Face.Bold,1118);
             ui.Mid("This application runs on Google Play Services for AR (ARCore), which is provided by Google",C,744,25,Dull,Face.Copy,w);
             ui.Mid("and governed by the Google Privacy Policy.",C,780,25,Dull,Face.Copy,w);
             if(ui.Button(C-441,805,468,64,"GOOGLE PLAY SERVICES FOR AR",null,Dye.Plain,true,24))

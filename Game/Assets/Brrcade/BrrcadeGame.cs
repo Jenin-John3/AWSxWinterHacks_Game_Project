@@ -77,6 +77,8 @@ namespace Brrcade
         }
         void Go(Page where){
             page=where;sheet=Sheet.None;age=0;prompt=0;
+            if(where!=Page.Lobby)table.ShowGuide=false;
+            pinchActive=false;
             firstTap=Now+.19f;
             input.Block();
             ResetInput();

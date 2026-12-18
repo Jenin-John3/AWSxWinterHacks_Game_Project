@@ -96,8 +96,8 @@ namespace Brrcade
                     break;
                 default:
                     HelpRow(x,281,w,"Camera","SET A SAFE STAGE","Scan a clear, well-lit surface. Tap, drag, pinch and twist.",Gold);
-                    HelpRow(x,439,w,"Lock","MARK A, THEN B","Show friends two fixed details on the same flat surface.",Sky);
-                    HelpRow(x,597,w,"Orbit","CHECK THE VIEW","Compare the rim on each phone. Realign in the lobby if needed.",Mint);
+                    HelpRow(x,439,w,"Lock","MARK A, THEN B","Mark one clear edge. Press Show A + B to guide friends.",Sky);
+                    HelpRow(x,597,w,"Orbit","CHECK THE VIEW","Match the red side. Swap A / B or drag to fine-tune.",Mint);
                     break;
             }
             if(lesson>0 && ui.Tile("Back",x+40,742,75))lesson--;

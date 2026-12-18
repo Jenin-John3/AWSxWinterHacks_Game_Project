@@ -22,6 +22,17 @@ namespace Brrcade
             }
             problem=null;return true;
         }
+        public static bool Direction(Vector3 a,Vector3 tap,float expected,out Vector3 b){
+            b=a;
+            var baseline=Flat(tap-a);
+            float length=baseline.magnitude;
+            if(!float.IsFinite(length) || !float.IsFinite(expected) || expected<.12f || expected>4.5f ||
+               length<.08f || Mathf.Abs(a.y-tap.y)>.05f || Mathf.Abs(length-expected)>Mathf.Max(.055f,expected*.28f))return false;
+            // Use both endpoints when accurate. If only the direction can
+            // be trusted, retain A and use the host's known reference length.
+            b=Pair(a,tap,expected,out _)?tap:a+baseline*(expected/length);
+            return true;
+        }
         public static float[] Encode(Vector3 a,Vector3 b,Pose pose,float width){
             var inv=Quaternion.Inverse(Axes(a,b));
             var v=inv*Flat(pose.position-a);
@@ -30,9 +41,24 @@ namespace Brrcade
         }
         public static Pose Resolve(Vector3 a,Vector3 b,float[] layout){
             Quaternion axes=Axes(a,b);
-            var p=a+axes*new Vector3(layout[2],0,layout[3]);
+            // Centre any measurement error between both fingertips. Never
+            // stretch the table, the ring or a fighter to match a bad span.
+            var p=a+axes*new Vector3(layout[2]+(Flat(b-a).magnitude-layout[1])*.5f,0,layout[3]);
             p.y=(a.y+b.y)*.5f;
             return new Pose(p,axes*Quaternion.Euler(0,layout[4],0));
+        }
+        public static Pose Steady(Pose last,Pose next,float seconds)
+        {
+            // Filter only the anchor estimate in world space. Camera pose is
+            // never smoothed, and re-localisation jumps must apply immediately.
+            var delta=next.position-last.position;
+            float distance=delta.magnitude;
+            float turn=Quaternion.Angle(last.rotation,next.rotation);
+            if(distance>.065f || turn>6 || seconds>.25f)return next;
+            float gain=1-Mathf.Exp(-Mathf.Max(0,seconds)*Mathf.Lerp(9,34,Mathf.InverseLerp(.004f,.05f,distance)));
+            if(distance>.0018f)last.position+=delta*gain;
+            if(turn>.22f)last.rotation=Quaternion.Slerp(last.rotation,next.rotation,gain);
+            return last;
         }
         public static Vector2 ToRing(Vector2 stick,Quaternion camera,Quaternion ring){
             // Project the camera right vector instead of the view direction.

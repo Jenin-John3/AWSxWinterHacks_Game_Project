@@ -27,11 +27,10 @@ namespace Brrcade
         }
         void Lobby(){
             if(frame==null || link==null)return;
-            float x=Placed?54:Max(52,W*.041f);
+            if(Placed){TableLobby();return;}
+            float x=Max(52,W*.041f);
             float w=Min(552,W*.348f);
-            if(Placed){
-                ui.Box(x-25,26,w+58,801,Alpha(Night,.931f),35);
-            }else LeftShade(x+w+156);
+            LeftShade(x+w+156);
             if(ui.Tile("Back",x+36,91,72))Open(Sheet.Leave);
             ui.Label("PRIVATE ARENA",x+105,90,w-108,47,Paper,Face.Title);
             ui.Label("SHARE THIS ROOM CODE",x,192,w,25,Dull,Face.Bold);
@@ -60,33 +59,97 @@ namespace Brrcade
                 ui.Box(x,669,w,96,Dark,20);
                 ui.Mid(Fan?"IN THE STANDS":"WAITING FOR HOST",x+w*.5f,716,36,Sun,Face.Sport,w);
             }
-            if(Placed){
-                ui.Box(W-468,40,422,73,Alpha(Deep,.89f),23);
-                ui.Icon("Lock",W-420,76,37,Mint);
-                ui.Label("Ring locked",W-375,75,198,27,Paper);
-                if(ui.Press(W-225,40,180,74,out _))Realign();
-                ui.Label("Realign",W-224,75,156,25,Gold,Face.Bold,Align.Right);
-                if(!table.Tracking)TrackingLost();
-            }else{
-                string tip=Fan?"Cheer when the match starts.":"Share the code only with friends.";
-                ui.Box(W*.709f-272,784,544,68,Alpha(Night,.91f),22);
-                ui.Mid(tip,W*.709f,816,27,Dull,Face.Bold,505);
+            string tip=Fan?"Cheer when the match starts.":"Share the code only with friends.";
+            ui.Box(W*.709f-272,784,544,68,Alpha(Night,.91f),22);
+            ui.Mid(tip,W*.709f,816,27,Dull,Face.Bold,505);
+        }
+        void TableLobby(){
+            if(ui.Tile("Back",76,82,80))Open(Sheet.Leave);
+            ui.Box(139,34,448,96,Alpha(Night,.95f),26);
+            if(ui.Press(139,34,448,96,out bool held)){
+                GUIUtility.systemCopyBuffer=code;Tip("Room code copied");
             }
+            ui.Label("ROOM",162,81,87,24,Frost,Face.Sport);
+            ui.Label(code,254,79,228,51,held?White:Sun,Face.Sport);
+            ui.Label("COPY",488,81,77,23,Sky,Face.Sport,Align.Right);
+            if(table.HasGuide && ui.Button(W-573,40,301,80,table.ShowGuide?"SHOW RING":"SHOW A + B",
+                "Eye",table.ShowGuide?Dye.Sun:Dye.Ink,true,30)){
+                table.ShowGuide=!table.ShowGuide;
+            }
+            if(ui.Button(W-256,40,219,80,"REALIGN","Again",Dye.Ink,true,26)){Realign();return;}
+            if(table.ShowGuide && table.Tracking){
+                Pins(true);
+                ui.Box(C-473,624,946,75,Alpha(Night,.94f),24);
+                ui.Mid("Show your friend gold A, then blue B.   /   "+table.MeasuredCm+" cm",C,661,30,Paper,Face.Bold,904);
+            }
+            ui.Box(37,749,658,110,Alpha(Night,.96f),28);
+            for(int i=0;i<2;i++){
+                bool ready=(frame.ready&(1<<i))!=0,online=(frame.online&(1<<i))!=0;
+                float x=56+217*i;
+                ui.Dot(x+16,787,20,ColorOf(i));
+                ui.Label(NameOf(i)+(i==Seat?" • YOU":""),x+36,786,172,28,Paper,Face.Sport);
+                ui.Label(!online?"Waiting":ready?"Ready":"Setting up",x+36,824,167,25,online && ready?Mint:Dull,Face.Bold);
+            }
+            ui.Icon("Eye",523,804,39,Sky);
+            ui.Label(frame.fans+" watching",554,804,128,24,Frost,Face.Bold);
+            if(ui.Button(W-730,762,228,83,"CEDAR","Cedar",Dye.Ink,true,26))Open(Sheet.Policy);
+            bool can=frame.ready==3 && frame.online==3 && link.Connected && table.Tracking;
+            if(mode==Role.Host){
+                if(ui.Button(W-479,753,437,97,can?"START MATCH":"WAIT FOR RIVAL","Play",Dye.Sun,can,34,true))link.Start();
+            }else {
+                ui.Box(W-479,755,437,98,Dark,22);
+                ui.Mid(Fan?"IN THE STANDS":"WAITING FOR HOST",W-260,802,34,Sun,Face.Sport,398);
+            }
+            if(!table.Tracking)TrackingLost();
         }
         void Realign(){
             if(Solo && Live){realigning=true;ChooseAR();return;}
             if(link!=null){realigning=true;ChooseAR();}
         }
-        void Pin(Vector3 world,string text){
+        readonly Vector3[] tableOutline=new Vector3[24];
+        void SurfaceHint(){
+            int n=table.Outline(tableOutline);
+            if(n<3)return;
+            for(int i=0;i<n;i++){
+                if(!Project(tableOutline[i],out var start))continue;
+                ui.Dot(start.x,start.y,9,Alpha(Deep,.55f));
+                ui.Dot(start.x,start.y,6,Mint);
+                if(!Project(tableOutline[(i+1)%n],out var end))continue;
+                int samples=Min(6,FloorToInt((end-start).magnitude/46));
+                for(int k=1;k<samples;k++){
+                    var pt=Vector2.Lerp(start,end,(float)k/samples);
+                    ui.Dot(pt.x,pt.y,5,Alpha(Mint,.78f));
+                }
+            }
+        }
+        bool pinchActive;
+        bool Project(Vector3 world,out Vector2 pos){
             Vector3 p=table.Eye.WorldToScreenPoint(world);
-            if(p.z<=0)return;
-            Vector2 pos=new Vector2(p.x-input.Area.xMin,input.Area.yMax-p.y)/input.Scale;
-            if(pos.x<26 || pos.x>W-26 || pos.y<132 || pos.y>707)return;
-            ui.Dot(pos.x,pos.y,30,Dark);
-            ui.Dot(pos.x,pos.y,18,Sun);
-            ui.Box(pos.x-32,pos.y-84,64,61,Night,24);
-            ui.Box(pos.x-32,pos.y-84,64,61,Gold,24,0,3);
-            ui.Mid(text,pos.x,pos.y-55,32,Paper,Face.Sport,64);
+            pos=new Vector2(p.x-input.Area.xMin,input.Area.yMax-p.y)/input.Scale;
+            return p.z>0 && pos.x>=36 && pos.x<=W-36 && pos.y>=147 && pos.y<=709;
+        }
+        void Pin(Vector2 pos,string text,Color color){
+            float flip=pos.y<224?1:-1;
+            ui.Dot(pos.x,pos.y,33,Dark);
+            ui.Dot(pos.x,pos.y,20,color);
+            ui.Box(pos.x-2,pos.y+(flip>0?12:-38),4,26,color);
+            ui.Box(pos.x-32,pos.y+flip*62-30,64,60,Night,24);
+            ui.Box(pos.x-32,pos.y+flip*62-30,64,60,color,24,0,3);
+            ui.Mid(text,pos.x,pos.y+flip*62-2,34,color,Face.Sport,64);
+        }
+        void Pins(bool pair){
+            bool first=Project(table.GuidePoint(false),out var a);
+            bool second=Project(table.GuidePoint(true),out var b) && pair;
+            if(first && second){
+                var n=Clamp(RoundToInt(Vector2.Distance(a,b)/26),2,47);
+                for(int i=1;i<n;i++){
+                    Vector2 p=Vector2.Lerp(a,b,(float)i/n);
+                    ui.Dot(p.x,p.y,10,Alpha(Deep,.92f));
+                    ui.Dot(p.x,p.y,6,Paper);
+                }
+            }
+            if(first)Pin(a,"A",Gold);
+            if(second)Pin(b,"B",Sky);
         }
         void Place(){
             var step=table.Step;
@@ -104,7 +167,7 @@ namespace Brrcade
             bool marks=step==Placement.PointA || step==Placement.PointB;
             bool locked=step==Placement.Anchoring;
             if(ui.Tile("Back",78,80)) {
-                if(step==Placement.PointB || review || step==Placement.PointA && !table.IsGuest)table.BackOne();
+                if(step==Placement.PointB || review || table.Manual || step==Placement.PointA && !table.IsGuest)table.BackOne();
                 else Back();
                 return;
             }
@@ -114,18 +177,31 @@ namespace Brrcade
             float top=Min(960,W-577);
             ui.Box(C-top*.5f,40,top,91,Alpha(Deep,.935f),29);
             ui.Mid(table.Guidance,C,83,31,Paper,Face.Bold,top-38);
+            if(table.Ready && (step==Placement.Scan || step==Placement.PointA))SurfaceHint();
             if(!table.Ready || step==Placement.Scan || marks){
                 Color target=table.HasPlane?Mint:Paper;
-                ui.Dot(C,427,73,Alpha(Night,.45f),7);
-                ui.Dot(C,427,72,target,3);ui.Dot(C,427,11,target);
+                if(step==Placement.PointB && table.HasPlane && !table.AimMatches)target=Gold;
+                var mid=new Vector2(input.PixelsWide*.5f-input.Area.xMin,input.Area.yMax-input.PixelsTall*.5f)/input.Scale;
+                ui.Dot(mid.x,mid.y,74,Alpha(Night,.45f),7);
+                ui.Dot(mid.x,mid.y,72,target,3);ui.Dot(mid.x,mid.y,11,target);
+                if(step==Placement.PointB && table.HasPlane){
+                    ui.Box(mid.x-72,mid.y+51,144,53,Alpha(Night,.9f),18);
+                    ui.Mid(table.AimCm+" cm",mid.x,mid.y+76,29,target,Face.Sport,122);
+                }
             }
-            if(table.Ready && (step==Placement.PointB || review && table.Pairs))Pin(table.A,"A");
-            if(table.Ready && review && table.Pairs)Pin(table.B,"B");
+            if(table.Ready && (step==Placement.PointB || review && table.Pairs))Pins(review);
             if(marks || step==Placement.Scan || locked){
-                string line=marks?(table.IsGuest?"Use the same two points as the host.":"Choose two clear details, like two corners of a mat."):
-                    locked?"Keep the ring in view.":"Check that the surface is clear. Scan slowly from two angles.";
-                ui.Box(C-509,745,1018,96,Alpha(Deep,.91f),27);
-                ui.Mid(line,C,790,30,Frost,Face.Bold,952);
+                string line=marks?(table.IsGuest?"Ask the host to tap SHOW A + B. Use the same two spots.":
+                    "Pick a visible edge about 25 cm or longer. The ring is hidden."):
+                    locked?"Keep the ring in view.":table.Manual?"Stand next to your host, facing the same direction.":
+                    "Green dots mark a detected surface. Check the area is clear.";
+                bool shortcut=marks && table.IsGuest;
+                float centre=shortcut?C-180:C;
+                ui.Box(centre-538,745,1076,96,Alpha(Deep,.93f),27);
+                ui.Mid(line,centre,790,29,Frost,Face.Bold,1024);
+                if(shortcut && ui.Button(C+379,745,334,91,"PLACE BY HAND","Orbit",Dye.Ink,true,29)){
+                    table.ManualPlacement();return;
+                }
             }
             if(adjust || review){
                 if(ui.Tile("Again",81,793,82))table.ResetPoints();
@@ -137,15 +213,27 @@ namespace Brrcade
                     if(ui.Tile("Plus",500,792,73))table.TransformPreview(1.1f,0);
                     if(ui.Tile("Orbit",604,792,73))table.TransformPreview(1,15);
                 }
+                if(review && table.IsGuest && ui.Button(451,749,276,85,"SWAP A / B","Again",Dye.Ink,table.Ready,27))table.SwapEnds();
+                if(adjust && table.IsGuest && ui.Button(453,749,267,85,"FLIP SIDES","Orbit",Dye.Ink,table.Ready,27))
+                    table.TransformPreview(1,180);
                 bool pair=mode==Role.Host && !realigning && adjust;
                 if(ui.Button(W-516,740,463,102,pair?"MARK TWO POINTS":"LOCK RING",pair?"Arrow":"Lock",Dye.Sun,table.Ready,36))
                     table.Confirm();
             }
-            if(!table.Ready || locked || review)return;
+            if(!table.Ready || locked || review && !table.IsGuest)return;
             int n=input.Fingers(new Rect(10,146,W-20,575),out var a,out _,out float factor,out float turn);
-            if(n==2 && adjust)table.TransformPreview(factor,turn);
-            if(n==1 && a.began)table.Tap(input.ToScreen(a.at));
-            else if(n==1 && a.delta.sqrMagnitude>.4f && adjust)table.Tap(input.ToScreen(a.at),true);
+            if(n==0){pinchActive=false;return;}
+            if(n==2){
+                pinchActive=true;
+                if(adjust || review)table.TransformPreview(factor,turn);
+                return;
+            }
+            // The first or last finger of a pinch must never teleport the mat.
+            if(pinchActive)return;
+            if(!adjust && !review && a.began){table.Tap(input.ToScreen(a.at));return;}
+            if(a.began || a.delta.sqrMagnitude<.36f || (a.at-a.start).sqrMagnitude<36)return;
+            if(review)table.FineTune(input.ToScreen(a.at-a.delta),input.ToScreen(a.at));
+            else if(adjust)table.Tap(input.ToScreen(a.at),true);
         }
         void TrackingLost(){
             ui.Box(C-552,339,1104,180,Alpha(Night,.95f),28);
