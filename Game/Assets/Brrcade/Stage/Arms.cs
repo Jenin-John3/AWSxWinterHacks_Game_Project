@@ -8,9 +8,12 @@ namespace Brrcade
         readonly Figure[] props=new Figure[4];
         int equipped;
         Quaternion grip;
-        void Equip(int kit)
+        void Equip(int kit,bool mirror)
         {
-            if(kit==equipped)return;
+            if(kit==equipped){
+                if(kit!=0)Hand(mirror);
+                return;
+            }
             if(equipped!=0)props[equipped].Root.gameObject.SetActive(false);
             equipped=kit;
             if(kit==0)return;
@@ -19,21 +22,27 @@ namespace Brrcade
                 props[kit]=tool;
                 tool.Root.localPosition=new Vector3(0,.004f,.041f);
             }else props[kit].Root.gameObject.SetActive(true);
+            Hand(mirror);
+        }
+        void Hand(bool mirror){
+            var newHand=Figure[mirror?"GloveR":"GloveL"];
+            var prop=props[equipped].Root;
+            if(prop.parent!=newHand)prop.SetParent(newHand,false);
         }
         // The hand IK and blade motion meet on the referee's contact tick. A
         // strike keeps moving past it, then recovers for the rest of the move.
-        void Armed(ref Stance s,int kit,Move move,float time,float age,float length,float gap,bool display)
+        void Armed(ref Stance s,int kit,Move move,float time,float age,float length,float gap,bool display,bool mirror=false)
         {
             bool strike=move==Move.Punch || move==Move.Kick;
             bool block=move==Move.Guard || move==Move.Block;
             bool show=move==Move.Free || strike || block || move==Move.Hit || move==Move.Break;
-            Equip(show?kit:0);
+            Equip(show?kit:0,mirror);
             if(equipped==0)return;
             bool spear=kit==Gear.Spear,hook=kit==Gear.Scythe;
             float breath=Sin(time*3.2f);
             float azimuth=display?-52:-35;
-            float pitch=(display?(spear?63:hook?72:57):(spear?49:hook?62:42))+breath*2;
-            float twist=hook?(display?180:115):display?0:65;
+            float pitch=(display?(spear?63:hook?72:57):(spear?46:hook?41:42))+breath*2;
+            float twist=hook?(display?180:84):display?0:65;
             float recoil=move==Move.Hit || move==Move.Break?s.flinch:0;
             s.l=V(-.471f-.115f*recoil,(display?.908f:.812f)+.03f*breath,(display?.30f:.394f)+.17f*(s.l.z-.35f)-recoil*.19f);
             s.gl=V(-8,-10,15);
@@ -90,10 +99,20 @@ namespace Brrcade
             // and rotate its edge into the sweep during combat.
             var heading=E(0,azimuth,0)*E(-pitch,0,0);
             var direction=heading*Vector3.forward;
-            var along=Vector3.ProjectOnPlane(Vector3.right,direction);
-            if(along.sqrMagnitude<.05f)along=heading*Vector3.right;
-            if(Vector3.Dot(along,heading*Vector3.right)<0)along=-along;
+            // Transport the edge with the swing. Re-projecting world right
+            // near a sideways cut can flip the blade at exactly 90 degrees.
+            var along=display?Vector3.ProjectOnPlane(Vector3.right,direction):heading*Vector3.right;
             grip=Quaternion.LookRotation(Vector3.Cross(along,direction),direction)*E(0,twist,0);
+            if(mirror){
+                // Keep both faces clear in the two-person lobby portrait.
+                var hand=s.r;var glove=s.gr;
+                s.r=V(-s.l.x,s.l.y,s.l.z);s.l=V(-hand.x,hand.y,hand.z);
+                s.gr=V(s.gl.x,-s.gl.y,-s.gl.z);s.gl=V(glove.x,-glove.y,-glove.z);
+                s.turn=-s.turn;s.look+=14;
+                Vector3 edge=grip*Vector3.right;
+                edge.x=-edge.x;direction.x=-direction.x;
+                grip=Quaternion.LookRotation(Vector3.Cross(edge,direction),direction);
+            }
         }
     }
 }

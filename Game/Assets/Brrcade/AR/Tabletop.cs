@@ -88,6 +88,7 @@ namespace Brrcade
             }
             return count;
         }
+        public bool Unstable=>Confirmed && lostAt>0 && Time.unscaledTime-lostAt>1.2f;
         public bool LongLoss=>Confirmed && lostAt>0 && Time.unscaledTime-lostAt>4;
         public bool AimReady=>canPlace && Ready && (Step!=Placement.PointB || AimMatches);
         public float TargetLength=>joining?received[1]:0;

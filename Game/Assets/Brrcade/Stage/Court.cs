@@ -156,6 +156,7 @@ namespace Brrcade
         {
             bool single=shot==Shot.Pick;
             bool lobby=shot==Shot.Waiting;
+            bool armed=lobby && f!=null && (f.g0!=0 || f.g1!=0);
             for(int i=0;i<2;i++){
                 var actor=cast[i];
                 bool hide=single && i!=hero;
@@ -163,18 +164,18 @@ namespace Brrcade
                 shadows[i].Show(!hide);if(hide)continue;
                 int side=lobby?(i^hero):i;
                 float dir=side==0?1:-1;
-                float a=single?-11+Sin(t*.91f)*14+focus:dir*-25;
-                var pos=new Vector3(single?0:dir*.874f,0,single?0:side==0?.075f:-.075f);
+                float a=single?-11+Sin(t*.91f)*14+focus:dir*(armed?-18:-25);
+                var pos=new Vector3(single?0:dir*(armed?.774f:.874f),0,single?0:side==0?.075f:-.075f);
                 actor.Root.localRotation=Quaternion.Euler(0,a,0);
                 actor.Root.localPosition=pos;
                 actor.Display(t,single?Max(0,.82f-Abs(Repeat(t*.47f,4)-1)*2):.018f,
-                    single?previewGear:lobby && f!=null?f.Gear(side):0);
+                    single?previewGear:lobby && f!=null?f.Gear(side):0,lobby && side==0);
                 shadows[i].Draw(pos,.876f,.018f,.86f,a,.63f);
             }
             float width=single?(previewGear!=0?3.41f:3.28f):3.69f;
             width*=Max(1,1.69f/studio.aspect);
             float fov=2*Atan(width*.5f/5.6f)*Rad2Deg;
-            if(lobby)fov*=1.046f;
+            if(lobby)fov*=armed?1.17f:1.046f;
             Lens(new Vector3(.085f*Sin(t*.44f),1.82f,5.55f),new Vector3(0,1.17f,0),fov,axis,t);
         }
         void Angles(Frame f,float elapsed,float t,float dt,float axis)

@@ -28,7 +28,7 @@ namespace Brrcade
         int hero,lastPhase=-1,lastRound,lesson;
         string code="",notice,issue;
         float age,prompt,clock,delta,elapsed,menuSince,spin,firstTap,into;
-        bool economy,silent,shy,quiet,background,realigning;
+        bool economy,silent,shy,quiet,background,realigning,waitingForTable,canRetry;
         bool Solo=>mode==Role.Practice;
         int Seat=>Solo?0:(int)mode;
         int First=>link!=null && link.Engine!=null?link.FirstHero:hero;
@@ -93,7 +93,7 @@ namespace Brrcade
         void Tip(string message,float seconds=2.3f){prompt=Now+seconds;notice=message;}
         void Release(){
             link?.Dispose();link=null;
-            table.End();frame=null;realigning=false;editing=false;gear=0;
+            table.End();frame=null;realigning=false;waitingForTable=false;editing=false;gear=0;
             court.Reset();lastPhase=-1;lastRound=0;
         }
         void Home(){Release();Go(Page.Home);}
@@ -113,10 +113,7 @@ namespace Brrcade
         void Enter(bool useCamera){
             if(!useCamera)table.End();
             court.Reset();
-            if(realigning){
-                realigning=false;
-                Go(frame!=null && frame.phase>0?Page.Live:Page.Lobby);return;
-            }
+            if(realigning){FinishAlignment();return;}
             if(Solo){PracticeRound(1);return;}
             if(mode==Role.Host){StartRoom();return;}
             if(link==null){Home();return;}
@@ -131,7 +128,17 @@ namespace Brrcade
         }
         void Fail(string message){
             issue=message;
-            Release();Go(Page.Failed);sound.Play(Cue.Error);
+            int selected=gear;
+            canRetry=page==Page.Connecting && link?.NetworkFailure==true;
+            if(canRetry && Placed && mode==Role.Host){
+                // Keep the local anchor if opening the room timed out. This
+                // avoids asking the host to line everything up a second time.
+                link.Dispose();link=null;frame=null;
+            }else{
+                Release();
+                if(canRetry)gear=selected;
+            }
+            Go(Page.Failed);sound.Play(Cue.Error);
         }
         void Network(){
             if(link==null)return;
@@ -153,7 +160,7 @@ namespace Brrcade
                     // started the fight. Restore a playable camera immediately.
                     table.End();realigning=false;court.Reset();
                 }
-                editing=false;Go(Page.Live);
+                waitingForTable=false;editing=false;Go(Page.Live);
             }
         }
         void UpdatePhase(){
@@ -200,7 +207,9 @@ namespace Brrcade
             if(page==Page.Placement && table.Confirmed)Enter(true);
             if(table.Step==Placement.Problem && page!=Page.Placement){
                 string reason=table.Problem;table.End();Tip(reason,5);
+                if(page==Page.Failed)canRetry=false;
             }
+            if(page==Page.Lobby && link!=null && !Fan)TableReadiness();
             if(input.Back && !input.Closed)Back();
             UpdatePhase();Tick();
             var shot=page switch{
@@ -211,7 +220,7 @@ namespace Brrcade
                 _=>Shot.Poster
             };
             float ageOfFrame=link!=null && frame!=null && frame.Playing?Max(0,Now-link.ReceivedAt):0;
-            float axis=page==Page.Style?.707f:shot==Shot.Pick?.706f:shot==Shot.Waiting?.718f:shot==Shot.Match?.686f:.702f;
+            float axis=page==Page.Style?.707f:shot==Shot.Pick?.706f:shot==Shot.Waiting?.699f:shot==Shot.Match?.686f:.702f;
             axis=(input.Area.xMin+axis*input.Area.width)/input.PixelsWide;
             court.Draw(shot,table,frame,page==Page.Style && !Placed?PreviewHero:First,clock,delta,elapsed,axis,spin,ageOfFrame,
                 gear,page==Page.Style || page==Page.Placement?Seat:-1);
@@ -250,7 +259,7 @@ namespace Brrcade
                 case Page.Home:Open(Sheet.Options);break;
                 case Page.Placement:
                     table.End();
-                    if(realigning){realigning=false;Go(frame!=null && frame.phase>0?Page.Live:Page.Lobby);}
+                    if(realigning)FinishAlignment();
                     else Go(Page.View);
                     break;
                 case Page.Style:CloseGear(false);break;

@@ -109,6 +109,8 @@ namespace Brrcade
         public bool Connected{get;private set;}
         public Frame State{get;private set;}
         public string Error{get;private set;}
+        public bool NetworkFailure{get;private set;}
+        public int Attempt=>Mathf.Clamp(attempts,1,4);
         public string LastDecision{get;private set;}
         public bool LastAllowed{get;private set;}
         public float ReceivedAt{get;private set;}
@@ -117,7 +119,7 @@ namespace Brrcade
         readonly InputPacket sample=new InputPacket();
         readonly Hello hello;
         string credential="";
-        float pingAt,sendAt,lastPacket,started,tryAt,offlineSince;
+        float pingAt,sendAt,lastPacket,tryAt,offlineSince;
         int attempts;
         bool closed,background;
         int choice=-1; // -2 means editing, -1 means no outstanding intent
@@ -133,7 +135,7 @@ namespace Brrcade
         }
         void Open(){
             wire?.Abort();
-            started=lastPacket=Time.realtimeSinceStartup;
+            lastPacket=Time.realtimeSinceStartup;
             wire=new Wire();
             hello.resume=credential;
             wire.Open(Code,JsonUtility.ToJson(hello));
@@ -217,12 +219,17 @@ namespace Brrcade
             if(wire.done || wire.Closed){
                 Connected=false;wire=null;
                 if(offlineSince==0)offlineSince=now;
-                if(attempts>=4 || now-offlineSince>27f){Fail("network");return;}
-                tryAt=now+Mathf.Min(3f,.32f*(1<<attempts));
+                // Fast DNS failures can use all four opening tries in a few
+                // seconds. A player with a seat should get more of the grace
+                // window to move between Wi-Fi and mobile data.
+                bool recovering=Seat<2 && credential.Length>0;
+                if((!recovering && attempts>=4) || now-offlineSince>26f){Fail("network");return;}
+                tryAt=now+Mathf.Min(3f,.32f*(1<<Mathf.Min(4,attempts)));
             }
         }
         void Fail(string cause){
             wire?.Abort();Connected=false;
+            NetworkFailure=cause=="network";
             Error=cause switch {
                 "expired"=>"The session expired. Create a new arena.",
                 "missing" or "host-left"=>"No arena found. Check the code with the host.",

@@ -78,7 +78,7 @@ namespace Brrcade
         static Vector3 Aim(Vector3 a,Vector3 b,float t)=>Vector3.LerpUnclamped(a,b,t);
         static Quaternion E(float x,float y,float z)=>Quaternion.Euler(x,y,z);
         public void Snap(){placed=false;stamp=-1;flash=0;gait=0;landed=false;lastAction=Move.Free;}
-        public void Display(float clock,float excitement=0,int kit=0){
+        public void Display(float clock,float excitement=0,int kit=0,bool mirror=false){
             MoveSpeed=0;placed=false;
             var s=Idle(clock);
             s.look+=Sin(clock*1.05f)*8;s.tilt+=4*Cos(clock);
@@ -90,7 +90,7 @@ namespace Brrcade
                 s.l=V(-.39f,1.17f+.04f*Sin(clock*3),.48f);s.r=V(.46f,.938f,.369f);s.turn=11;s.roll=-4;
             }
             Celebrate(ref s,kit==0?excitement:0,clock);
-            Armed(ref s,kit,Move.Free,clock,0,0,3,true);
+            Armed(ref s,kit,Move.Free,clock,0,0,3,true,mirror);
             Pose(s,clock);
         }
         Stance Idle(float t){

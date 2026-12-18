@@ -11,7 +11,13 @@ namespace Brrcade
             ui.Cover(Alpha(Night,.92f));
             ui.Icon("Lock",C,275,115,Gold);
             ui.Mid((Remote?"JOINING ARENA":"OPENING ARENA")+dots[(int)(clock*3)%4],C,408,68,Paper,Face.Title,960);
-            ui.Mid(Remote?"Checking the room code and your seat.":"Creating a private room for your crew.",C,500,31,Frost,Face.Copy,1100);
+            bool slow=age>5 || link.Attempt>1;
+            string status=slow?"Slow connection. Trying to reach the room   /   "+link.Attempt+" of 4":
+                Remote?"Checking the room code and your seat.":"Creating a private room for your crew.";
+            ui.Mid(status,C,500,31,Frost,Face.Copy,1100);
+            if(slow && ui.Button(C-263,742,526,82,"PRACTISE OFFLINE","Practice",Dye.Ice,true,29)){
+                Release();Select(Role.Practice);return;
+            }
             if(ui.Button(C-175,607,350,87,"CANCEL","Close",Dye.Ink)){
                 Release();Go(Remote?Page.Invite:Page.Pick);
             }
@@ -21,11 +27,19 @@ namespace Brrcade
             ui.Icon("Frost",C,265,124,Sky);
             ui.Mid("CAN'T OPEN THE ROOM",C,406,67,Paper,Face.Title,1160);
             ui.Mid(issue,C,500,30,Dull,Face.Copy,1380);
-            if(ui.Button(C-462,615,397,94,"MAIN MENU","Door",Dye.Ink))Home();
-            if(ui.Button(C-35,615,493,94,Remote?"ENTER CODE":"CREATE AGAIN","Again"))
+            if(ui.Button(C-462,615,397,94,"MAIN MENU","Door",Dye.Ink)){Home();return;}
+            if(canRetry){
+                if(ui.Button(C-35,615,493,94,"TRY AGAIN","Again")){StartRoom();return;}
+                if(Placed)ui.Mid("Your ring is still on the table. Try again without rescanning.",C,795,27,Frost,Face.Bold,1120);
+                if(Remote && ui.Button(C-200,767,400,78,"CHANGE CODE","Back",Dye.Ice,true,28)){
+                    code="";Go(Page.Invite);
+                }
+            }else if(ui.Button(C-35,615,493,94,Remote?"ENTER CODE":"CREATE AGAIN","Again")){
+                if(Remote)code="";
                 Go(Remote?Page.Invite:Page.Pick);
+            }
         }
-        string SeatLine(int seat,bool ready,bool online)=>!online?"Waiting":ready?Gear.Names[frame.Gear(seat)]:"Choosing";
+        string SeatLine(int seat,bool ready,bool online)=>!online?"Waiting":ready?Gear.Names[frame.Gear(seat)]:"Setting up";
         string StartLine(bool can)=>can?"START MATCH":Mismatch?"MODES DIFFER":"WAIT FOR RIVAL";
         string WaitLine=>Fan?"IN THE STANDS":Mismatch?"MODES DIFFER":"WAITING FOR HOST";
         void Lobby(){
@@ -58,7 +72,7 @@ namespace Brrcade
             ui.Icon("Eye",x+21,817,39,Frost);
             ui.Label(frame.fans+(frame.fans==1?" spectator":" spectators"),x+59,817,w-85,26,Frost,Face.Copy);
             if(ui.Button(x+w-242,562,242,62,"CEDAR","Cedar",Dye.Ink,true,23))Open(Sheet.Policy);
-            bool can=frame.CanStart && link.Connected;
+            bool can=frame.CanStart && link.Connected && frame.g0==gear && !waitingForTable;
             if(mode==Role.Host){
                 if(ui.Button(x,669,w,99,StartLine(can),"Play",Dye.Sun,can,37,true))link.Start();
             }else {
@@ -78,7 +92,7 @@ namespace Brrcade
             ui.Label("ROOM",162,81,87,24,Frost,Face.Sport);
             ui.Label(code,254,79,228,51,held?White:Sun,Face.Sport);
             ui.Label("COPY",488,81,77,23,Sky,Face.Sport,Align.Right);
-            if(!Fan && ui.Button(606,40,Min(W-1197,260),80,"CHANGE",Gear.Icons[gear],Dye.Ice,link.Connected,26)){
+            if(!Fan && ui.Button(606,40,Min(W-1197,260),80,"CHANGE",Gear.Icons[gear],Dye.Ice,link.Connected && table.Tracking,26)){
                 EditGear();return;
             }
             if(table.HasGuide && ui.Button(W-573,40,301,80,table.ShowGuide?"SHOW RING":"SHOW A + B",
@@ -106,7 +120,7 @@ namespace Brrcade
             ui.Icon("Eye",523,804,39,Sky);
             ui.Label(frame.fans+" watching",554,804,128,24,Frost,Face.Bold);
             if(ui.Button(W-730,762,228,83,"CEDAR","Cedar",Dye.Ink,true,26))Open(Sheet.Policy);
-            bool can=frame.CanStart && link.Connected && table.Tracking;
+            bool can=frame.CanStart && link.Connected && frame.g0==gear && !waitingForTable && table.Tracking;
             if(mode==Role.Host){
                 if(ui.Button(W-479,753,437,97,StartLine(can),"Play",Dye.Sun,can,34,true))link.Start();
             }else {
@@ -117,7 +131,25 @@ namespace Brrcade
         }
         void Realign(){
             if(Solo && Live){realigning=true;ChooseAR();return;}
-            if(link!=null){realigning=true;ChooseAR();}
+            if(link!=null){
+                // A realignment is just like reopening the style picker. The
+                // host cannot start a new bout while a rival is lining up.
+                if(!Fan && !waitingForTable){waitingForTable=true;link.Edit();}
+                realigning=true;ChooseAR();
+            }
+        }
+        void FinishAlignment(){
+            realigning=false;
+            if(waitingForTable && frame?.phase==0)link?.Ready(gear);
+            waitingForTable=false;
+            Go(frame!=null && frame.phase>0?Page.Live:Page.Lobby);
+        }
+        void TableReadiness(){
+            if(Placed && table.Unstable && !waitingForTable){
+                waitingForTable=true;link.Edit();
+            }else if(waitingForTable && (!Placed || table.Tracking)){
+                waitingForTable=false;link.Ready(gear);
+            }
         }
         readonly Vector3[] tableOutline=new Vector3[24];
         void SurfaceHint(){
