@@ -166,9 +166,12 @@ namespace Heisenet.Editor
             var s=report.summary;
             if(s.result!=BuildResult.Succeeded || s.totalErrors>0)
                 throw new BuildFailedException(s.result+" with "+s.totalErrors+" errors");
-            if(target==BuildTarget.Android && new FileInfo(path).Length>500000000L)
+            // Unity's build report includes intermediate files. Report the
+            // exact APK length so the test handoff and size gate agree.
+            ulong bytes=target==BuildTarget.Android?(ulong)new FileInfo(path).Length:s.totalSize;
+            if(target==BuildTarget.Android && bytes>500000000UL)
                 throw new BuildFailedException("APK exceeds size budget");
-            Debug.Log($"Built {path}  {s.totalSize} bytes | {s.totalErrors} errors | {s.totalWarnings} warnings");
+            Debug.Log($"Built {path}  {bytes} bytes | {s.totalErrors} errors | {s.totalWarnings} warnings");
         }
     }
 }
