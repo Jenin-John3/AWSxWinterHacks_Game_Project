@@ -78,13 +78,13 @@ export class Room {
     const pending=this.pending.get(s);
     if(!pending)return;
     this.pending.delete(s);
-    // Keep the first playtest functional in separate, fists-only rooms.
-    // Old clients must never render punches in a weapon fight.
+    // Separate versions so no one can be hit by an invisible snowball.
+    // v1 used fists, v2 added weapons and v3 adds spectator weather.
     const fields=['t','v','seat','hero','layout','resume'];
-    if(m.v===2)fields.push('gear');
-    if(!exact(m,fields) || m.t!=='hello' || ![1,2].includes(m.v) ||
+    if(m.v>=2)fields.push('gear');
+    if(!exact(m,fields) || m.t!=='hello' || ![1,2,3].includes(m.v) ||
         (this.version!==0 && m.v!==this.version) ||
-        (m.v===2 && (!validGear(m.gear) || (m.seat!==0 && m.gear!==0))) ||
+        (m.v>=2 && (!validGear(m.gear) || (m.seat!==0 && m.gear!==0))) ||
         ![0,1,2].includes(m.seat)||![0,1].includes(m.hero) ||
         (m.resume!=null && (typeof m.resume!=='string'||(m.resume!==''&&!/^[0-9a-f]{48}$/.test(m.resume)))))return drop(s,'version');
     const i=m.seat;
@@ -140,7 +140,7 @@ export class Room {
     if(m.t==='leave' && exact(m,['t'])){
       this.detach(s,now,true);try{s.close(1000,'left');}catch{}return;
     }
-    const action=new Map([['input','Drive'],['ready','Ready'],['edit','Edit'],['start','Start'],['again','Rematch'],['cheer','Cheer']]).get(m.t);
+    const action=new Map([['input','Drive'],['ready','Ready'],['edit','Edit'],['start','Start'],['again','Rematch'],['cheer','Cheer'],['snow','Snowball']]).get(m.t);
     if(!action)return this.reject(s,now,'invalid');
     if(action==='Drive'){
       if(!exact(m,['t','x','z','b','q'])||!bounded(m.x,-1,1)||!bounded(m.z,-1,1)||
@@ -148,14 +148,19 @@ export class Room {
         return this.reject(s,now,'invalid');
       if(m.q<=p.seq)return;
       p.seq=m.q;
-    }else if(action==='Ready' && this.version===2){
+    }else if(action==='Snowball'){
+      // No world coordinates, power, timing, outcome or weather from clients.
+      if(this.version!==3 || !exact(m,['t','target']) || (m.target!==0 && m.target!==1))
+        return this.reject(s,now,'invalid');
+    }else if(action==='Ready' && this.version>=2){
       if(!exact(m,['t','gear']) || !validGear(m.gear))return this.reject(s,now,'invalid');
     }else if(!exact(m,['t']) || (action==='Edit' && this.version<2))return this.reject(s,now,'invalid');
     const i=p.seat;
     const mode=i===2?-1:this.ring.state[16+i*24];
     const context={live:this.phase===2,waiting:this.phase===0,done:this.phase===3,paused:this.paused>0,
       paired:this.paired,attack:!!m.b,held:mode===6,escape:m.b===3,down:[8,10,11,16].includes(mode)};
-    const decision=this.referee.decide(i,action,i===2?0:i,context);
+    if(action==='Snowball')context.snowReady=this.ring.canThrow(m.target);
+    const decision=this.referee.decide(i,action,action==='Snowball'?m.target:(i===2?0:i),context);
     if(decision.ok)this.allowed++;else this.denied++;
     // A visible decision trail, without session IDs, room codes or private input.
     if(m.b || !decision.ok || action!=='Drive'){
@@ -169,7 +174,12 @@ export class Room {
         return;
       case 'Cheer':
         if(now-p.cheerAt<1300)return;
-        p.cheerAt=now;this.cheers++;break;
+        p.cheerAt=now;this.cheers++;
+        if(this.version===3)this.ring.cheer();
+        break;
+      case 'Snowball':
+        this.ring.throwSnow(m.target);
+        break;
       case 'Edit':p.ready=false;break;
       case 'Ready':this.gear[i]=m.gear??0;p.ready=true;break;
       case 'Start':this.start(now);break;
@@ -194,7 +204,8 @@ export class Room {
       g0:this.gear[0],g1:this.gear[1],
       paused,grace:absent?Math.max(0,Math.ceil((absent.grace+absent.away-now)/1000)):0,
       walk:this.walkover,online:mask('socket'),ready:mask('ready'),again:mask('rematch'),
-      fans:this.fans,cheers:this.cheers,yes:this.allowed,no:this.denied,a:this.ring.snapshot()};
+      fans:this.fans,cheers:this.cheers,yes:this.allowed,no:this.denied,a:this.ring.snapshot(),
+      ...(this.version===3?{snow:this.ring.snowState()}:{})};
   }
   pulse(now){
     if(this.ended)return;

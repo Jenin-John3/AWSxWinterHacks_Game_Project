@@ -9,8 +9,9 @@ const staticPolicies = {
   'ring-bell': 'permit(principal, action == Action::"Start", resource) when { principal.seat == 0 && context.waiting && context.paired && !context.paused };',
   'both-vote': 'permit(principal, action == Action::"Rematch", resource) when { principal.player && context.done && !context.paused };',
   'crowd': 'permit(principal, action == Action::"Cheer", resource) when { !principal.player && context.live && !context.paused };',
+  'snowball': 'permit(principal, action == Action::"Snowball", resource) when { !principal.player && context.live && !context.paused && context.snowReady };',
 };
-const id='brrcade-match-v2';
+const id='brrcade-match-v3';
 const loaded=new WeakSet();
 export function createReferee(cedar){
   if(!loaded.has(cedar)){

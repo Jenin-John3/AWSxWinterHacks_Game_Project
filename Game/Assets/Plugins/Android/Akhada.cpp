@@ -66,6 +66,32 @@ static int firstHeat;
 static Vector heat, ice[2];
 static float frost;
 static float out[64];
+
+// A single fixed landing point for the entire audience. The referee samples
+// the fighter's feet at launch. A ball cannot follow a moving player.
+// All deadlines use the bout clock, so a pause also freezes the flight.
+constexpr int Flight=54, Patch=120;
+constexpr float SnowRadius=.94f;
+struct Crowd {
+    int at,target,hit,ready[2],charge,hotUntil;
+    Vector spot;
+    bool canThrow(int i)const {
+        return i>=0 && i<2 && tick>=ready[i] && tick<Bell-Flight && !verdict;
+    }
+    bool covered()const {
+        return at>0 && tick>=at+Flight && tick<at+Flight+Patch;
+    }
+    float warmth()const{return tick<hotUntil?1.23f:.84f;}
+};
+static Crowd crowd;
+static float weather[13];
+static void landSnow(){
+    auto& p=f[crowd.target];
+    if((p.pos-crowd.spot).size()>SnowRadius)crowd.hit=2;       // stepped away
+    else if(p.warm)crowd.hit=4;                              // melted by chai
+    else if(!p.vulnerable() || p.state==Guard || p.state==Block || p.state==Hit)crowd.hit=3;
+    else {p.spend(8);crowd.hit=1;}                          // stamina only
+}
 static unsigned rnd(unsigned n){
     randomState^=randomState<<13; randomState^=randomState>>17; randomState^=randomState<<5;
     return randomState%n;
@@ -83,8 +109,9 @@ static void climate(){
     if(tick>=Bell-15*Hz) frost+=.36f;
     ice[0]={-1.01f,-.89f};ice[1]={1.01f,.89f};
     for(auto& p:f){
-        p.warm=(p.pos-heat).size()<.84f;
-        p.ice=!p.warm && ((p.pos-ice[0]).size()<frost || (p.pos-ice[1]).size()<frost);
+        p.warm=(p.pos-heat).size()<crowd.warmth();
+        p.ice=!p.warm && ((p.pos-ice[0]).size()<frost || (p.pos-ice[1]).size()<frost ||
+            (crowd.covered() && (p.pos-crowd.spot).size()<=SnowRadius));
     }
 }
 static void expose(){
@@ -362,9 +389,37 @@ static void judge(){
 }
 }
 API const float* ak_data(){return Akhada::out;}
+// Only the room server calls these audience actions. Practice remains a
+// two-corner game. Keep the established 64-float combat snapshot unchanged.
+API int ak_snow(int target){
+    using namespace Akhada;
+    if(!crowd.canThrow(target))return 0;
+    crowd.at=tick;crowd.target=target;crowd.hit=0;crowd.spot=f[target].pos;
+    crowd.ready[target]=tick+12*Hz;
+    crowd.ready[1-target]=tick+7*Hz;
+    return 1;
+}
+API void ak_cheer(){
+    using namespace Akhada;
+    if(verdict || tick<crowd.hotUntil || tick>=Bell)return;
+    if(++crowd.charge==3){
+        crowd.charge=0;crowd.hotUntil=tick+4*Hz;
+    }
+}
+API const float* ak_weather(){
+    using namespace Akhada;
+    weather[0]=float(crowd.at);weather[1]=float(crowd.target);
+    weather[2]=crowd.spot.x;weather[3]=crowd.spot.z;weather[4]=float(crowd.hit);
+    weather[5]=float(crowd.ready[0]);weather[6]=float(crowd.ready[1]);
+    weather[7]=float(crowd.charge);weather[8]=float(crowd.hotUntil);
+    weather[9]=crowd.warmth();weather[10]=float(Flight);
+    weather[11]=SnowRadius;weather[12]=float(Patch);
+    return weather;
+}
 API void ak_init(unsigned seed){
     using namespace Akhada;
     tick=verdict=sudden=0;randomState=seed?seed:6103;
+    crowd=Crowd{};crowd.ready[0]=crowd.ready[1]=Hz;
     firstHeat=int(rnd(2))*2;
     for(int i=0;i<2;i++){
         Fighter& p=f[i];p=Fighter{};
@@ -388,5 +443,11 @@ API void ak_step(float ax,float az,int ab,float bx,float bz,int bb,int cpu){
     for(auto& p:f)endMove(p);
     climate();
     for(int i=0;i<2;i++)move(f[i],in[i]);
-    collide();clinch(in);fight();judge();expose();
+    collide();clinch(in);fight();judge();
+    // Resolve after both inputs. No interruption to an escape, hit recovery,
+    // a throw or a finishing move. Snow never awards damage or a victory.
+    if(!verdict && crowd.at && tick==crowd.at+Flight){
+        climate();landSnow();
+    }
+    expose();
 }

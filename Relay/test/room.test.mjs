@@ -237,3 +237,81 @@ test('intentional lobby exit immediately frees the corner and revokes its old re
   assert.equal(r.members.size,2);
   assert.equal(r.paused,0);
 });
+
+function winter(){
+  const t=rig();
+  const add=(seat,resume='')=>t.join(seat,resume,seat===0&&!resume,{v:3,gear:0});
+  const a=add(0),b=add(1),fan=add(2);
+  const start=()=>{t.tell(b,{t:'ready',gear:0});t.tell(a,{t:'start'});t.advance(4200);};
+  return {...t,add,a,b,fan,start};
+}
+test('Cedar limits Snowball to active spectators with a server-ready target',()=>{
+  const {a,b,fan,tell,advance,start,r,add}=winter(),offer={t:'snow',target:0};
+  const second=add(2);
+  tell(fan,offer);
+  assert.equal(fan.last('rule').allow,false);
+  start();
+  for(const player of [a,b]){
+    tell(player,offer);assert.equal(player.last('rule').allow,false);
+    assert.equal(r.ring.snowState().at,0);
+  }
+  tell(fan,offer);
+  assert.deepEqual(fan.last('rule'),{t:'rule',action:'Snowball',allow:true,rule:'snowball'});
+  tell(second,{t:'snow',target:1});
+  assert.equal(second.last('rule').allow,false);
+  advance(950);
+  for(const s of [a,b,fan,second])assert.equal(s.last('s').snow.hit,1);
+  assert.equal(a.last('s').a[15],92);
+  tell(fan,{t:'leave'});
+  const newFan=add(2);
+  tell(newFan,offer);assert.equal(newFan.last('rule').allow,false);
+  advance(6100);
+  tell(newFan,offer);assert.equal(newFan.last('rule').allow,false);
+  tell(newFan,{...offer,target:1});assert.equal(newFan.last('rule').allow,true);
+});
+test('weather and a flying ball pause with a missing fighter, resume in sync and clear on rematch',()=>{
+  const {a,b,fan,tell,advance,start,r,add,lose}=winter();
+  start();
+  for(let i=0;i<3;i++){
+    tell(fan,{t:'cheer'});tell(fan,{t:'cheer'});
+    if(i!==2)advance(1350);
+  }
+  assert.equal(r.cheers,3);
+  assert.equal(r.ring.snowState().radius,1.23);
+  tell(fan,{t:'snow',target:1});
+  advance(300);
+  const frozen=r.ring.snowState();
+  lose(b);
+  tell(fan,{t:'snow',target:0});assert.equal(fan.last('rule').allow,false);
+  advance(3200);assert.deepEqual(r.ring.snowState(),frozen);
+  const other=add(1,b.last('welcome').token);
+  assert.deepEqual(other.last('s').snow,frozen);
+  advance(650);
+  assert.equal(r.ring.snowState().hit,1);
+  assert.deepEqual(a.last('s').snow,other.last('s').snow);
+  advance(86000);assert.equal(r.phase,3);
+  tell(fan,{t:'snow',target:0});assert.equal(fan.last('rule').allow,false);
+  tell(a,{t:'again'});tell(other,{t:'again'});advance(100);
+  assert.equal(r.round,2);assert.equal(r.cheers,0);
+  assert.equal(fan.last('s').snow.at,0);
+  assert.equal(fan.last('s').snow.hot,0);
+});
+test('a crowd of twelve cannot stack throws, spoof aim or use invisible weather in a legacy room',()=>{
+  const {r,add,join,tell,fan,start}=winter();
+  assert.equal(join(2,'',false,{v:2,gear:0}).reason,'version');
+  start();
+  const fans=[fan,...Array.from({length:11},()=>add(2))];
+  for(const [n,s] of fans.entries())tell(s,{t:'snow',target:n%2});
+  assert.equal(fans.filter(s=>s.last('rule').allow).length,1);
+  for(const [index,m] of [{target:2},{target:1.01},{target:0,x:50},{target:1,damage:90},
+    {target:null},{},{target:0,q:1},{target:'0'},{target:false},{target:1,hot:300}].entries()){
+    const s=fans[index];
+    tell(s,{t:'snow',...m});assert.equal(s.reason,'invalid');
+  }
+  assert.equal(r.ring.snowState().at,60);
+  const old=rig();
+  old.join(0,'',true,{v:2,gear:1});
+  const o=old.join(2,'',false,{v:2,gear:0});
+  assert.equal(o.last('s').snow,undefined);
+  old.tell(o,{t:'snow',target:0});assert.equal(o.reason,'invalid');
+});
