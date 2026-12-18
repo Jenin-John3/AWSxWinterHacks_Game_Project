@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using Brrcade;
 using UnityEditor;
 using UnityEngine;
@@ -163,8 +164,81 @@ namespace Heisenet.Editor
             Debug.Log("PASS "+count+" practice pairings, both difficulties and seats, six invalid pairings");
         }
 
+        sealed class TestSocket:IDisposable{
+            public int disposals;
+            public void Dispose()=>Interlocked.Increment(ref disposals);
+        }
+        public static void Connections(){
+            // No Unity work in the task. Do not wait on Unity's main context.
+            Task.Run(async ()=>{
+                var none=CancellationToken.None;
+                int dials=0;
+                var direct=new TestSocket();
+                Task<TestSocket> Eager(CancellationToken token){
+                    dials++;return Task.FromResult(direct);
+                }
+                Require(await SeatConnection.Open(Eager,1,none)==direct && dials==1,"unnecessary second connection");
+
+                var never=new TaskCompletionSource<TestSocket>();
+                dials=0;
+                Task<TestSocket> Create(CancellationToken token){dials++;return never.Task;}
+                var create=SeatConnection.Open(Create,0,none);
+                await Task.Delay(20);
+                Require(dials==1 && !create.IsCompleted,"room creation duplicated");
+                never.SetResult(direct);Require(await create==direct,"host transport");
+
+                var delayed=new TaskCompletionSource<TestSocket>();
+                var loser=new TestSocket();
+                var replacement=new TestSocket();
+                bool cancelled=false;
+                dials=0;
+                Task<TestSocket> Stall(CancellationToken token){
+                    if(++dials>1)return Task.FromResult(replacement);
+                    token.Register(()=>cancelled=true);
+                    return delayed.Task;
+                }
+                var result=await SeatConnection.Open(Stall,3,none);
+                Require(result==replacement && cancelled && dials==2,"stalled connection not replaced");
+                delayed.SetResult(loser);
+                Require(SpinWait.SpinUntil(()=>loser.disposals>0,1000) && loser.disposals==1 &&
+                    replacement.disposals==0,"late handshake ownership");
+
+                dials=0;
+                var slow=new TaskCompletionSource<TestSocket>();
+                var second=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                Task<TestSocket> FailsFirst(CancellationToken token){
+                    if(++dials==1)return slow.Task;
+                    second.SetResult(true);
+                    throw new InvalidOperationException("simulated connection loss");
+                }
+                var pending=SeatConnection.Open(FailsFirst,3,none);
+                await second.Task;
+                slow.SetResult(direct);
+                Require(await pending==direct && dials==2 && direct.disposals==0,"discarded working connection");
+                using var cancel=new CancellationTokenSource();
+                var blocked=new TaskCompletionSource<TestSocket>();
+                var abandoned=new TestSocket();
+                var opening=SeatConnection.Open(_=>blocked.Task,500,cancel.Token);
+                cancel.Cancel();blocked.SetResult(abandoned);
+                try{await opening;Require(false,"cancelled handshake won");}catch(OperationCanceledException){}
+                Require(abandoned.disposals==1,"cancelled handshake leaked");
+
+                using var expired=new CancellationTokenSource();
+                dials=0;
+                async Task<TestSocket> Offline(CancellationToken token){
+                    if(++dials==2)expired.CancelAfter(10);
+                    await Task.Delay(500,token);
+                    return direct;
+                }
+                try{await SeatConnection.Open(Offline,3,expired.Token);Require(false,"deadline ignored");}
+                catch(OperationCanceledException){}
+                Require(dials==2 && direct.disposals==0,"timeout path");
+            }).GetAwaiter().GetResult();
+            Debug.Log("PASS direct, single host, stalled, late, failed, cancelled and offline connection cases");
+        }
         public static void Network()
         {
+            Connections();
             Native();
             var opened=Time.realtimeSinceStartup;
             var clients=new List<MatchLink>();
@@ -191,6 +265,11 @@ namespace Heisenet.Editor
                 Wait(()=>second.Connected && fan.Connected && second.State!=null && fan.State!=null,"player and audience");
                 Require(host.HasControl && second.HasControl && !fan.HasControl,"Cedar role mismatch");
                 Require(fan.Layout[4]==31 && second.Layout[0]==.52f,"alignment mismatch");
+                second.Dispose();clients.Remove(second);
+                Wait(()=>host.State.online==1 && host.State.paused==0 && host.State.ready==1,
+                    "intentional exit released guest seat",8);
+                second=Open(1,host.Code);
+                Wait(()=>second.Connected && second.State!=null && host.State.online==3,"fresh guest readmitted");
                 second.Ready();Wait(()=>host.State.ready==3 && !host.State.CanStart,"disagreement");
                 Require(host.State.g0==Gear.Scythe && host.State.g1==0,"Player mode consent");
                 second.Edit();Wait(()=>host.State.ready==1,"player editing");

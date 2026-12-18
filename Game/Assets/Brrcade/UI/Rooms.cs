@@ -39,7 +39,10 @@ namespace Brrcade
                 Go(Remote?Page.Invite:Page.Pick);
             }
         }
-        string SeatLine(int seat,bool ready,bool online)=>!online?"Waiting":ready?Gear.Names[frame.Gear(seat)]:"Setting up";
+        string SeatLine(int seat,bool ready,bool online){
+            if(!online)return frame.paused==seat+1?"Away  "+frame.grace+"s":"Waiting";
+            return ready?Gear.Names[frame.Gear(seat)]:"Setting up";
+        }
         string StartLine(bool can)=>can?"START MATCH":Mismatch?"MODES DIFFER":"WAIT FOR RIVAL";
         string WaitLine=>Fan?"IN THE STANDS":Mismatch?"MODES DIFFER":"WAITING FOR HOST";
         void Lobby(){

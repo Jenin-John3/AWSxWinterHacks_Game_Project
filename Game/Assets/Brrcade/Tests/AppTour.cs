@@ -258,6 +258,49 @@ namespace Brrcade
             input.Add(2,p,p,Vector2.zero,true,false);
             nextAttack=Now+(defensive?.44f:.115f);lastTapTick=frame.Tick;
         }
+        // Exercise a longer tactical round. Only use the same two touches as a
+        // phone, with no access to the server's clock, seed or damage values.
+        int lastWeatherTick=-1;
+        void WinterTour(bool hosting,bool watching){
+            if(!frame.Playing || sheet!=Sheet.None)return;
+            int tick=frame.Tick;
+            if(tick<lastWeatherTick)return;
+            int passed=lastWeatherTick<0?0:Clamp(tick-lastWeatherTick,0,8);
+            lastWeatherTick=tick;
+            if(tick>3720)Snap("FinalFrost");
+            if(watching){
+                // Continuous, slow spectator orbit. Try a different elevation
+                // across the far side, keeping the wrestlers inside the mat.
+                if(tick>508 && passed>0){
+                    float t=tick/60f;
+                    var mid=new Vector2(C,440);
+                    var delta=new Vector2(-.968f*passed,passed*.205f*Cos((t-8)*.171f));
+                    input.Add(9,mid+delta,mid,delta,false,false);
+                }
+                return;
+            }
+            int beat=tick%720;
+            if(tick<346 || tick>=3970 || (tick<3480 && beat>=635)){
+                Wrestle(!hosting);return;
+            }
+            Fighter p=frame.Side(Seat);
+            if(p.Event==Impact.Burst)Snap("Dash");
+            if(p.Warm && tick>530)Snap("Chai");
+            if(p.Ice && tick>920)Snap("Skate");
+            Vector3 target=beat<277?frame.Chai:frame.Ice(hosting?0:1);
+            if(!hosting && beat<277)target+=new Vector3(-.46f,0,.14f);
+            if(beat>419)target=frame.Side(1-Seat).Position;
+            var deltaPos=target-p.Position;
+            // Repeat a deliberate flick with a short release between strokes.
+            if(beat>=402 && beat<420 || beat>=426 && beat<432 || deltaPos.sqrMagnitude<.028f)return;
+            Vector2 dir=court.ToStick(deltaPos.normalized);
+            Vector2 at=homeStick+93*new Vector2(dir.x,-dir.y);
+            input.Add(1,at,homeStick,Vector2.zero,false,false);
+            if(beat>516 && (tick%65)<7 && tick-lastTapTick>36 && deltaPos.magnitude<1.42f){
+                var hit=ActionCenter(hosting?1:2);
+                input.Add(2,hit,hit,Vector2.zero,true,false);lastTapTick=tick;
+            }
+        }
         void RoomTour(float life){
             bool hosting=testKind.EndsWith("host"),spectating=testKind.EndsWith("fan");
             bool fists=testKind.StartsWith("fists");
@@ -309,7 +352,14 @@ namespace Brrcade
                     if(frame.g0!=(fists?0:1) || frame.g1!=(fists?0:3)){Debug.LogError("Room kit lost");return;}
                     if(frame.round>=2){
                         if(life>.85f && frame.phase==1){Snap("Rematch");}
-                        if((life>1.65f || frame.phase==2) && (spectating || both>0))FinishTest();
+                        // End the audience view first. A simultaneous teardown
+                        // can correctly close the room while the spectator is
+                        // still saving the rematch and look like a lost socket.
+                        if(spectating){
+                            if(life>1.65f || frame.phase==2)FinishTest();
+                        }else if(frame.fans==0 && both>0 && (life>1.7f || frame.phase!=1)){
+                            FinishTest();
+                        }
                         return;
                     }
                     if(frame.phase==1 && life>1.36f)Snap("Intro");
@@ -322,7 +372,9 @@ namespace Brrcade
                                 if(life>.35f)Snap("CheerAllowed");
                                 if(life>3.92f)PressAt(C+349,708);
                             }
-                        }else Wrestle(!hosting);
+                        }
+                        if(testKind.StartsWith("fistswinter"))WinterTour(hosting,spectating);
+                        else if(!spectating)Wrestle(!hosting);
                         if(frame.paused>0)Snap("Reconnect");
                         if(frame.Tick>540)Snap("Fight");
                     }

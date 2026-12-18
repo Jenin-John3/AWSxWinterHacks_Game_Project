@@ -191,3 +191,49 @@ test('invalid gear, mixed protocol and bonus fields cannot change damage or oppo
   const room=rig();room.join(0);
   assert.equal(room.join(1,'',false,{v:2,gear:0}).reason,'version');
 });
+
+test('an unused handshake cannot claim a seat, evict a fighter or pause a match',()=>{
+  const {r,join,tell,advance,lose}=rig();
+  const host=join(0);
+  const primary=new Socket();
+  assert.equal(r.attach(primary,false,50000),true);
+  const second=join(1);
+  assert.ok(second.last('welcome').token);
+  assert.equal(primary.sent.length,0);
+  tell(second,{t:'ready'});tell(host,{t:'start'});advance(3200);
+  assert.equal(r.phase,2);
+  lose(primary);
+  assert.equal(r.paused,0);
+  assert.equal(r.members.size,2);
+  assert.equal(r.pending.size,0);
+  const extra=new Socket();
+  assert.equal(r.attach(extra,false,53200),true);
+  const key=second.last('welcome').token;
+  lose(second);advance(1250);
+  assert.equal(r.paused,2);
+  const resumed=join(1,key);
+  assert.ok(resumed.last('welcome').control);
+  advance(7300);
+  assert.equal(r.paused,0);
+  assert.equal(r.pending.size,0);
+  assert.equal(r.members.size,2);
+  assert.equal(r.fans,0);
+  assert.equal(r.phase,2);
+  assert.ok(!extra.last('welcome'));
+});
+
+test('intentional lobby exit immediately frees the corner and revokes its old recovery token',()=>{
+  const {r,join,tell,advance}=rig();
+  const host=join(0),guest=join(1);
+  const key=guest.last('welcome').token;
+  tell(guest,{t:'ready'});tell(guest,{t:'leave'});advance(50);
+  assert.equal(host.last('s').paused,0);
+  assert.equal(host.last('s').online,1);
+  assert.equal(host.last('s').ready,1);
+  const next=join(1);
+  assert.ok(next.last('welcome').control);
+  assert.notEqual(key,next.last('welcome').token);
+  assert.equal(join(1,key).reason,'expired');
+  assert.equal(r.members.size,2);
+  assert.equal(r.paused,0);
+});

@@ -44,29 +44,50 @@ namespace Brrcade
                 outgoing.Enqueue(json);ready.Release();
             }
             public void Abort(){if(!Closed)stop.Cancel();}
-            public void Open(string code,string hello)
+            static async Task<ClientWebSocket> Dial(string code,CancellationToken ct){
+                var socket=new ClientWebSocket();
+                try{
+                    socket.Options.KeepAliveInterval=TimeSpan.FromSeconds(8);
+                    if(code.Length>0)socket.Options.SetRequestHeader("X-Brrcade-Room",code);
+                    await socket.ConnectAsync(new Uri(Endpoint),ct).ConfigureAwait(false);
+                    return socket;
+                }catch{
+                    socket.Dispose();throw;
+                }
+            }
+            public void Open(string code,string hello,bool resume)
             {
                 _=Task.Run(async ()=>{
-                    using var socket=new ClientWebSocket();
+                    ClientWebSocket socket=null;
                     var ct=stop.Token;
                     try {
-                        socket.Options.KeepAliveInterval=TimeSpan.FromSeconds(8);
-                        if(code.Length>0)socket.Options.SetRequestHeader("X-Brrcade-Room",code);
+                        // Budget the handshake separately from the session. A
+                        // dropped seat has only 25 seconds including retries.
                         using(var connect=CancellationTokenSource.CreateLinkedTokenSource(ct)){
-                            connect.CancelAfter(11000);
-                            await socket.ConnectAsync(new Uri(Endpoint),connect.Token).ConfigureAwait(false);
+                            connect.CancelAfter(resume?5400:6800);
+                            socket=await SeatConnection.Open(token=>Dial(code,token),
+                                code.Length==0?0:resume?1450:2350,connect.Token).ConfigureAwait(false);
                         }
+                        ct.ThrowIfCancellationRequested();
                         Send(hello);
                         var reader=Read(socket,ct);
                         var writer=Write(socket,ct);
-                        await Task.WhenAny(reader,writer).ConfigureAwait(false);
+                        var finished=await Task.WhenAny(reader,writer).ConfigureAwait(false);
+                        if(finished==writer && writer.Status==TaskStatus.RanToCompletion && !ct.IsCancellationRequested){
+                            // An intentional Leave is the only clean writer exit.
+                            // Let the room acknowledge it by closing the stream.
+                            // Aborting as soon as SendAsync returns can discard
+                            // buffered data and hold a vacant seat for 25 s.
+                            await Task.WhenAny(reader,Task.Delay(1350,ct)).ConfigureAwait(false);
+                        }
                         Abort();
                         await Task.WhenAll(reader,writer).ConfigureAwait(false);
                     } catch(Exception ex) {
                         if(!Closed)incoming.Enqueue("!"+ex.GetType().Name);
                     } finally {
                         Abort();
-                        socket.Abort();
+                        socket?.Abort();
+                        socket?.Dispose();
                         done=true;
                     }
                 });
@@ -140,7 +161,7 @@ namespace Brrcade
             lastPacket=Time.realtimeSinceStartup;
             wire=new Wire();
             hello.resume=credential;
-            wire.Open(Code,JsonUtility.ToJson(hello));
+            wire.Open(Code,JsonUtility.ToJson(hello),credential.Length>0);
             hello.resume="";
             attempts++;
         }
@@ -184,8 +205,10 @@ namespace Brrcade
         }
         public void Focus(bool active){
             background=!active;
-            if(background){wire?.Abort();Connected=false;offlineSince=Time.realtimeSinceStartup;}
-            else tryAt=0;
+            if(background){
+                wire?.Abort();wire=null;Connected=false;
+                if(offlineSince==0)offlineSince=Time.realtimeSinceStartup;
+            }else tryAt=0;
         }
         public void Pump(){
             if(closed || background || Error!=null)return;
@@ -233,7 +256,9 @@ namespace Brrcade
                 }catch(Exception){Fail("version");return;}
             }
             if(Connected && now>=pingAt){sentPing=now;Send("ping");pingAt=now+1.8f;}
-            if(now-lastPacket>(Connected?6f:12f))wire.Abort();
+            // Keep a main-thread deadline as well. Mobile transports may
+            // complete their cancellation callbacks late after a network loss.
+            if(now-lastPacket>(Connected?5.2f:credential.Length>0?6.3f:8f))wire.Abort();
             if(wire.done || wire.Closed){
                 Connected=false;wire=null;
                 if(offlineSince==0)offlineSince=now;
@@ -242,7 +267,8 @@ namespace Brrcade
                 // window to move between Wi-Fi and mobile data.
                 bool recovering=Seat<2 && credential.Length>0;
                 if((!recovering && attempts>=4) || now-offlineSince>26f){Fail("network");return;}
-                tryAt=now+Mathf.Min(3f,.32f*(1<<Mathf.Min(4,attempts)));
+                tryAt=now+(recovering?Mathf.Min(2.5f,.19f*(1<<Mathf.Min(4,attempts))):
+                    Mathf.Min(3f,.32f*(1<<Mathf.Min(4,attempts))));
             }
         }
         void Fail(string cause){
@@ -264,7 +290,7 @@ namespace Brrcade
         public void Dispose(){
             if(closed)return;
             closed=true;
-            if(Connected && wire!=null){wire.Send(Leave);wire.stop.CancelAfter(800);}
+            if(Connected && wire!=null){wire.Send(Leave);wire.stop.CancelAfter(1600);}
             else wire?.Abort();
             Connected=false;credential="";
         }
