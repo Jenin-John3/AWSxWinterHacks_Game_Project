@@ -73,6 +73,7 @@ namespace Brrcade
             if(life<.43f || Now-lastAction<.31f || Now<firstTap)return;
             if(page==Page.Home){PressAt(184,460);return;}
             if(page==Page.Pick){PressAt(306,769);return;}
+            if(page==Page.Style){PressAt(301,789);return;}
             if(page==Page.View){PressAt(C-350,540);return;}
             if(page==Page.Placement){
                 if(step==Placement.Problem){Debug.LogError("XR unavailable "+table.Problem);return;}

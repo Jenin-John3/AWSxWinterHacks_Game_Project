@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Brrcade
 {
-    internal enum Cue { Tap, Pop, Entry, Tick, Bell, Swish, Punch, Kick, Catch, Block, Slam, Storm, End, Crowd, Error }
+    internal enum Cue { Tap, Pop, Entry, Tick, Bell, Swish, Punch, Kick, Catch, Block, Slam, Storm, End, Crowd, Error, Cut, Reap, Point }
     sealed class SoundRig : IDisposable
     {
         readonly AudioSource music,percussion;
@@ -55,6 +55,7 @@ namespace Brrcade
             if(big)duck=1;
             voice.clip=cues[(int)item];
             voice.volume=item switch {
+                Cue.Bell=>.40f,Cue.Cut or Cue.Reap or Cue.Point=>.59f,
                 Cue.Tap or Cue.Pop=>.42f,Cue.Crowd=>.39f,Cue.Swish or Cue.Tick=>.36f,Cue.Slam=>.87f,_=>.69f
             };
             voice.pitch=(item==Cue.Punch || item==Cue.Slam || item==Cue.Kick)?1+.024f*((next%5)-2):1;

@@ -71,8 +71,8 @@ namespace Brrcade
             ui.Label(Solo?"Face the other fighter in an offline bout.":"Your friend gets the other fighter.",x,535,w,26,Frost,Face.Copy);
             if(ui.Button(x,603,(w-18)*.5f,80,"MIRCHI",mirchi?"Check":null,mirchi?Dye.Fire:Dye.Ink,true,31))PickHero(0);
             if(ui.Button(x+(w+18)*.5f,603,(w-18)*.5f,80,"KULLU",mirchi?null:"Check",mirchi?Dye.Ink:Dye.Ice,true,31))PickHero(1);
-            if(ui.Button(x,722,w,103,"CHOOSE VIEW","Play",Dye.Sun,true,40,true)){
-                PlayerPrefs.SetInt("hero",hero);PlayerPrefs.Save();Go(Page.View);
+            if(ui.Button(x,722,w,103,"CHOOSE FIGHT","Play",Dye.Sun,true,40,true)){
+                PlayerPrefs.SetInt("hero",hero);PlayerPrefs.Save();Go(Page.Style);
             }
             float center=W*.708f;
             ui.Box(center-166,797,332,60,Alpha(Night,.91f),24);

@@ -15,7 +15,7 @@ namespace Brrcade
         const string Endpoint="wss://brrcade-akhada.campusdrop-fft26.workers.dev/v1/play";
         [Serializable] class Hello {
             public string t="hello",resume;
-            public int v=1,seat,hero;
+            public int v=2,seat,hero,gear;
             public float[] layout;
         }
         [Serializable] class InputPacket {
@@ -119,14 +119,16 @@ namespace Brrcade
         string credential="";
         float pingAt,sendAt,lastPacket,started,tryAt,offlineSince;
         int attempts;
-        bool closed,background,readied;
+        bool closed,background;
+        int choice=-1; // -2 means editing, -1 means no outstanding intent
+        float retryChoice;
         Vector2 prior;
 
-        public MatchLink(int seat,int hero,string code,float[] layout)
+        public MatchLink(int seat,int hero,string code,float[] layout,int gear=0)
         {
             if(seat<0||seat>2)throw new ArgumentOutOfRangeException(nameof(seat));
             Seat=seat;Code=code??"";
-            hello=new Hello{seat=seat,hero=hero,layout=layout??new[]{.52f,0,0,0,0}};
+            hello=new Hello{seat=seat,hero=hero,gear=seat==0?gear:0,layout=layout??new[]{.52f,0,0,0,0}};
             Open();
         }
         void Open(){
@@ -138,7 +140,20 @@ namespace Brrcade
             hello.resume="";
             attempts++;
         }
-        public void Ready(){readied=true;Send("ready");}
+        public void Ready(int gear=0){
+            if(Seat>1 || gear<0 || gear>3)return;
+            choice=gear;PublishChoice();
+        }
+        public void Edit(){
+            if(Seat>1)return;
+            choice=-2;PublishChoice();
+        }
+        void PublishChoice(){
+            if(!Connected || choice==-1)return;
+            if(choice==-2)Send("edit");
+            else wire.Send("{\"t\":\"ready\",\"gear\":"+choice+"}");
+            retryChoice=Time.realtimeSinceStartup+.48f;
+        }
         public void Start()=>Send("start");
         public void Cheer()=>Send("cheer");
         public void Again()=>Send("again");
@@ -182,7 +197,11 @@ namespace Brrcade
                             var f=JsonUtility.FromJson<Frame>(json);
                             if(!f.Valid)throw new FormatException();
                             State=f;ReceivedAt=now;
-                            if(readied && f.phase==0 && (f.ready&2)==0 && Seat==1)Send("ready");
+                            if(f.phase>0)choice=-1;
+                            else if(choice!=-1 && Seat<2 && now>=retryChoice){
+                                bool ready=(f.ready&(1<<Seat))!=0;
+                                if(choice==-2?ready:(!ready || f.Gear(Seat)!=choice))PublishChoice();
+                            }
                             break;
                         case "rule":
                             LastDecision=m.action+"  /  "+m.rule;LastAllowed=m.allow;
@@ -212,7 +231,8 @@ namespace Brrcade
                 "replaced"=>"This seat reconnected on another session.",
                 "ended"=>"The host closed the arena.",
                 "rate"=>"Too many requests. Wait a minute, then retry.",
-                "invalid" or "version"=>"The server rejected this game version. Update Brrcade.",
+                "version"=>"Use the same Brrcade version as the host.",
+                "invalid"=>"This room request could not be accepted.",
                 _=>"Could not reach the arena. Check your internet connection."
             };
         }

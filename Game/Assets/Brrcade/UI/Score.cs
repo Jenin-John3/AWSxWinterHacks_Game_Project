@@ -42,6 +42,11 @@ namespace Brrcade
                         Impact.Catch=>Cue.Catch,Impact.Miss=>Cue.Swish,Impact.Connect=>Cue.Punch,Impact.Boot=>Cue.Kick,
                         Impact.Crash or Impact.Tumble or Impact.Knockout=>Cue.Slam,Impact.Parry=>Cue.Block,_=>Cue.Pop
                     };
+                    if(hit==Impact.Connect || hit==Impact.Boot){
+                        noise=frame.Gear(1-i) switch{
+                            Gear.Katana=>Cue.Cut,Gear.Scythe=>Cue.Reap,Gear.Spear=>Cue.Point,_=>noise
+                        };
+                    }
                     sound.Play(noise);
                     if(Seat==i && hit!=Impact.Miss)sound.Rumble(noise==Cue.Slam?3:2);
                     if(p.Damage>0 && i==Seat)spentGlow=Now+.17f;
@@ -71,6 +76,7 @@ namespace Brrcade
                 ui.Mid(i==Seat?"YOU":"CPU",mx,52,21,Night,Face.Sport,80);
             }
             string zone=p.Warm?"CHAI":p.Ice?"ICE":p.Action==Move.Guard?"GUARD":p.Combo>=2?"COMBO":null;
+            if(zone==null && frame.Gear(i)!=0)zone=Gear.Names[frame.Gear(i)];
             if(zone!=null)ui.Mid(zone,a+b*.597f+(left?0:-b*.19f),51,22,p.Warm?Gold:Mint,Face.Sport,105);
             ui.Label(numbers[Clamp(RoundToInt(p.Health),0,100)]+" HP",a,52,b,26,p.Health<=25?Gold:Paper,Face.Bold,left?Align.Right:Align.Left);
             ui.Box(a,76,b,26,Deep,9,1);
@@ -115,16 +121,18 @@ namespace Brrcade
         void Coach(){
             if(Fan || !frame.Playing)return;
             var p=frame.Side(Seat);
+            int kit=frame.Gear(Seat);
+            string quick=Gear.Quick[kit],heavy=Gear.Heavy[kit];
             string advice=null;
-            if(p.Action==Move.Held)advice="TAP GRAPPLE TO ESCAPE";
-            else if(p.Action==Move.Hold)advice=p.Energy>=20?"SLAM OR KICK TO THROW":"KICK TO THROW";
+            if(p.Action==Move.Held)advice="TAP ESCAPE";
+            else if(p.Action==Move.Hold)advice=p.Energy>=20?frame.Side(1-Seat).Health<=30?"TAP FINISH!":"SLAM OR THROW":"TAP THROW";
             else if(p.Action==Move.Finish)advice="THE AVALANCHE!";
-            else if(p.Combo==2){advice="KICK TO FINISH THE COMBO";sawCombo=true;}
-            else if(p.Energy<14)advice="REST OR FIND CHAI";
+            else if(p.Combo==2){advice=heavy+" TO FINISH THE COMBO";sawCombo=true;}
+            else if(p.Energy<Gear.Energy(kit,1))advice="REST OR FIND CHAI";
             else if(into<.69f)advice="FIGHT!";
             else if(!BeenHere && Solo && !tipped){
-                if(into<3.7f)advice="MOVE CLOSE AND TAP PUNCH";
-                else if(into<7.5f && !sawCombo)advice="TRY PUNCH, PUNCH, KICK";
+                if(into<3.7f)advice=kit==Gear.Spear?"KEEP A GAP AND TAP JAB":"MOVE CLOSE AND TAP "+quick;
+                else if(into<7.5f && !sawCombo)advice="TRY "+quick+", "+quick+", "+heavy;
                 else if(into<11)advice="PULL AWAY TO GUARD";
                 else {tipped=true;Save("coached",true);}
             }

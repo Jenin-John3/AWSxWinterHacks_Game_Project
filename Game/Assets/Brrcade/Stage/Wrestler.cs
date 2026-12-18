@@ -6,7 +6,7 @@ namespace Brrcade
     // Poses are authored in the fighter's local ring coordinates. End effectors
     // are solved after torso motion so a change of shoulder height doesn't slide
     // a planted foot. All contact markers use the referee's animation ticks.
-    public sealed class Wrestler
+    public sealed partial class Wrestler
     {
         public readonly Figure Figure;
         public readonly Transform Root;
@@ -78,7 +78,7 @@ namespace Brrcade
         static Vector3 Aim(Vector3 a,Vector3 b,float t)=>Vector3.LerpUnclamped(a,b,t);
         static Quaternion E(float x,float y,float z)=>Quaternion.Euler(x,y,z);
         public void Snap(){placed=false;stamp=-1;flash=0;gait=0;landed=false;lastAction=Move.Free;}
-        public void Display(float clock,float excitement=0){
+        public void Display(float clock,float excitement=0,int kit=0){
             MoveSpeed=0;placed=false;
             var s=Idle(clock);
             s.look+=Sin(clock*1.05f)*8;s.tilt+=4*Cos(clock);
@@ -89,7 +89,8 @@ namespace Brrcade
             }else{
                 s.l=V(-.39f,1.17f+.04f*Sin(clock*3),.48f);s.r=V(.46f,.938f,.369f);s.turn=11;s.roll=-4;
             }
-            Celebrate(ref s,excitement,clock);
+            Celebrate(ref s,kit==0?excitement:0,clock);
+            Armed(ref s,kit,Move.Free,clock,0,0,3,true);
             Pose(s,clock);
         }
         Stance Idle(float t){
@@ -121,6 +122,7 @@ namespace Brrcade
             gait+=dt*(6.4f+speed*4.1f);
             var s=Idle(t);
             Move state=p.Action;
+            int kit=game.Gear(seat);
             if(state!=lastAction){landed=state==Move.Down && (lastAction==Move.Thrown || lastAction==Move.Finished);lastAction=state;}
             float age=Min(p.Duration,p.Age+Clamp(packetAge*60,0,2.99f));
             float progress=p.Duration>0?age/p.Duration:0;
@@ -166,6 +168,7 @@ namespace Brrcade
                     break;
                 }
                 case Move.Punch:{
+                    if(kit!=0)break;
                     bool cross=p.Combo==1 && age<8 || p.Combo==2 && age>=8;
                     float d=cross?-1:1;
                     float wind=Bell(0,4,8,age),jab=Bell(3.6f,8.4f,19,age);
@@ -177,6 +180,7 @@ namespace Brrcade
                     break;
                 }
                 case Move.Kick:{
+                    if(kit!=0)break;
                     float wind=Bell(0,8,16,age),drive=Bell(7,15,30,age);
                     s.crouch+=.13f*wind;s.turn-=38*drive;s.lean-=29*drive;
                     s.tilt+=13*drive;s.look+=25*drive;
@@ -261,6 +265,8 @@ namespace Brrcade
                     break;
                 }
             }
+            if(game.phase==3)kit=0;
+            Armed(ref s,kit,state,t,age,p.Duration,Vector3.Distance(p.Position,game.Side(1-seat).Position),false);
             Pose(s,t);
             flash=Max(0,flash-dt*5);
         }
@@ -309,6 +315,7 @@ namespace Brrcade
                 hands[i].Solve(i==0?s.l:s.r,V(k*.97f,-1,-.9f),Quaternion.Euler(i==0?s.gl:s.gr),1.16f);
                 legs[i].Solve(i==0?s.left:s.right,V(k*.26f,.1f,1),Quaternion.Euler(i==0?s.le:s.re),1.19f);
             }
+            if(equipped!=0)props[equipped].Root.rotation=body.rotation*grip;
             Figure.Light(flash,Color.white);
         }
     }

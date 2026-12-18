@@ -12,7 +12,7 @@ namespace Brrcade
     {
         string testKind,directory,shared,seen,pending;
         float startTest,lastChange,lastAction,nextAttack;
-        int testStep,lastTapTick,both,shots,moves;
+        int testStep,lastTapTick,both,shots,moves,seenLesson=-1;
         Vector2? pendingUp;
         bool testDone,voted;
         Camera overlay;
@@ -129,10 +129,25 @@ namespace Brrcade
             if(testKind.StartsWith("film")){DirectFilm();return;}
             if(page==Page.Splash){if(age>.68f)Snap("Brand");return;}
             if(Now<firstTap || Now-lastAction<.108f)return;
-            if(testKind=="tour" || testKind=="wide" || testKind=="tablet")LocalTour(life);
+            if(testKind=="tour" || testKind=="wide" || testKind=="tablet" || testKind=="spear")LocalTour(life);
             else RoomTour(life);
         }
         partial void DirectFilm();
+        int LocalKit=>testKind=="tour"?0:testKind=="wide"?1:testKind=="tablet"?2:3;
+        void Dress(float life,int desired){
+            if(life<.37f)return;
+            if(gear==0)Snap("Fists");
+            if(life<.61f)return;
+            if(gear!=desired){
+                if(desired==0){PressAt(224,244);return;}
+                if(gear==0){PressAt(538,248);return;}
+                float w=Min(672,W*.411f),card=(w-30)/3;
+                PressAt(Max(44,W*.041f)+(desired-1)*(card+15)+.5f*card,411);
+                return;
+            }
+            if(gear>0)Snap(Gear.Icons[gear]);
+            if(life>1.66f)PressAt(328,781);
+        }
         void LocalTour(float life){
             float px=Max(48,W*.042f),w=Min(605,W*.371f);
             switch(page){
@@ -150,8 +165,9 @@ namespace Brrcade
                 case Page.Pick:
                     if(life>.38f)Snap("Pick");
                     if(life>.67f && testStep==3){PressAt(px+w*.71f,642);testStep++;}
-                    if(life>1.21f){Snap("Yak");if(life>1.44f)PressAt(px+w*.5f,768);}
+                    if(life>1.21f){Snap("Kullu");if(life>1.44f)PressAt(px+w*.5f,768);}
                     break;
+                case Page.Style:Dress(life,LocalKit);break;
                 case Page.View:
                     if(life>.34f)Snap("View");
                     if(life>.68f)PressAt(C-357,549);
@@ -161,6 +177,7 @@ namespace Brrcade
                     if(life>.81f)PressAt(C+220,637);
                     break;
                 case Page.Live:
+                    if(frame.g0!=LocalKit || !frame.Agreed){Debug.LogError("Practice kit lost");return;}
                     if(sheet==Sheet.Break){
                         if(life>.48f)Snap("Pause");
                         if(life>.87f)PressAt(C,317);
@@ -188,6 +205,7 @@ namespace Brrcade
         partial void ProbeEnd(){
             if(string.IsNullOrEmpty(testKind) || testDone)return;
             if(button!=0){moves++;if(stick.sqrMagnitude>.1f)both++;}
+            if(sheet==Sheet.Help && seenLesson!=lesson){seenLesson=lesson;lastChange=Now;}
             if(sheet==Sheet.Help && Now-lastChange>.39f && page==Page.Home){
                 Snap("Help"+lesson);
                 if(Now-lastAction>.53f && !pendingUp.HasValue)QueueTap(C+370,739);
@@ -250,6 +268,7 @@ namespace Brrcade
                         PressAt(C-w*.5f+i%8*(key+13)+key*.5f,388+90*(i/8));
                     }else if(Now-lastAction>.39f){Snap("CodeEntered");PressAt(C+357,782);}
                     break;
+                case Page.Style:Dress(life,hosting?1:3);break;
                 case Page.View:if(life>.46f)PressAt(C+359,550);break;
                 case Page.Lobby:
                     if(hosting && !File.Exists(file))File.WriteAllText(file,link.Code);
@@ -260,11 +279,12 @@ namespace Brrcade
                         if(life>.93f)PressAt(C+349,708);
                         return;
                     }
-                    if(hosting && testStep==1 && frame.fans>0 && frame.ready==3 && life>2.64f){
+                    if(hosting && testStep==1 && frame.fans>0 && frame.CanStart && life>2.64f){
                         Snap("Paired");if(life>3.11f)PressAt(293,715);
                     }
                     break;
                 case Page.Live:
+                    if(frame.g0!=1 || frame.g1!=3){Debug.LogError("Room kit lost");return;}
                     if(frame.round>=2){
                         if(life>.85f && frame.phase==1){Snap("Rematch");}
                         if((life>1.65f || frame.phase==2) && (spectating || both>0))FinishTest();

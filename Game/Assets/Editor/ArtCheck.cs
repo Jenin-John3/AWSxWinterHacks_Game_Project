@@ -43,6 +43,10 @@ namespace Heisenet.Editor
             right.Root.localPosition=new Vector3(-.93f,0,0);right.Root.localRotation=Quaternion.Euler(0,23,0);
             left.Display(2.24f);right.Display(2.24f);
             Still("Lineup",new Vector3(0,1.59f,5.2f),Vector3.up*1.19f,29);
+            for(int g=1;g<=3;g++){
+                left.Display(2.24f,0,g);right.Display(2.24f,0,g);
+                Still(Gear.Icons[g]+"Lineup",new Vector3(0,1.59f,5.2f),Vector3.up*1.19f,30);
+            }
             var ring=new Figure("Akhada",root);
             string[] names={"Pip","Golu","Nim","Umpa"};
             for(int i=0;i<6;i++){
@@ -83,6 +87,15 @@ namespace Heisenet.Editor
                 throw new System.InvalidOperationException("Landing discontinuity");
             Debug.Log("PASS lift and knockdown continuity at "+lift);
             Set(0,10,24,36,1.37f);Pair("Down");
+            for(int g=1;g<=3;g++){
+                frame.g0=g;frame.g1=g%3+1;
+                float distance=g==1?1.64f:g==2?1.86f:2.17f;
+                int contact=Gear.Windup(g,true);
+                Set(0,0,0,1,distance);Pair(Gear.Icons[g]+"Idle");
+                Set(2,0,(int)(contact*.58f),contact+23,distance);Pair(Gear.Icons[g]+"Draw");
+                Set(2,9,contact,contact+23,distance);Pair(Gear.Icons[g]+"Strike");
+                Set(2,9,contact+6,contact+23,distance);Pair(Gear.Icons[g]+"Pass");
+            }
             Object.DestroyImmediate(root.gameObject);Object.DestroyImmediate(tex);image.Release();
             Debug.Log("PASS figure pose sheet");
         }

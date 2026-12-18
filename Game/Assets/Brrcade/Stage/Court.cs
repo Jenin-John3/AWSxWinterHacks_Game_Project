@@ -152,7 +152,7 @@ namespace Brrcade
             float v=Max(.76f,Min(1,1.77778f/aspect));
             sky.SetVector("_Crop",new Vector4(u,v,.5f+.28f*(1-u)*Sin(time*.09f),1-v*.5f));
         }
-        void Portrait(Shot shot,int hero,float t,float focus,float axis)
+        void Portrait(Shot shot,int hero,float t,float focus,float axis,Frame f,int previewGear)
         {
             bool single=shot==Shot.Pick;
             bool lobby=shot==Shot.Waiting;
@@ -167,10 +167,11 @@ namespace Brrcade
                 var pos=new Vector3(single?0:dir*.874f,0,single?0:side==0?.075f:-.075f);
                 actor.Root.localRotation=Quaternion.Euler(0,a,0);
                 actor.Root.localPosition=pos;
-                actor.Display(t,single?Max(0,.82f-Abs(Repeat(t*.47f,4)-1)*2):.018f);
+                actor.Display(t,single?Max(0,.82f-Abs(Repeat(t*.47f,4)-1)*2):.018f,
+                    single?previewGear:lobby && f!=null?f.Gear(side):0);
                 shadows[i].Draw(pos,.876f,.018f,.86f,a,.63f);
             }
-            float width=single?3.28f:3.69f;
+            float width=single?(previewGear!=0?3.41f:3.28f):3.69f;
             width*=Max(1,1.69f/studio.aspect);
             float fov=2*Atan(width*.5f/5.6f)*Rad2Deg;
             if(lobby)fov*=1.046f;
@@ -293,7 +294,7 @@ namespace Brrcade
             }
         }
         public void Draw(Shot shot,Tabletop table,Frame f,int hero,float t,float dt,float elapsed,
-            float axis=.7f,float spin=0,float packetAge=0)
+            float axis=.7f,float spin=0,float packetAge=0,int previewGear=0,int previewSeat=-1)
         {
             Position(table,shot);
             if(!root.gameObject.activeSelf)return;
@@ -317,13 +318,13 @@ namespace Brrcade
                     if(!actor.Root.gameObject.activeSelf)actor.Root.gameObject.SetActive(true);
                     actor.Root.localPosition=Vector3.right*(i==0?-1.52f:1.52f);
                     actor.Root.localRotation=Quaternion.Euler(0,i==0?104:-104,0);
-                    actor.Display(t);
+                    actor.Display(t,0,i==previewSeat?previewGear:f?.Gear(i)??0);
                     shadows[i].Show(true);
                     shadows[i].Draw(actor.Root.localPosition,.82f,.023f,.85f,0,.71f);
                 }
                 if(table!=null && table.Confirmed)stands.Draw(t,dt,Vector3.zero,f?.fans??0,false,false,Economy);
                 if(!ar)Angles(null,0,t,dt,axis);
-            }else Portrait(shot,hero,t,spin,axis);
+            }else Portrait(shot,hero,t,spin,axis,f,previewGear);
             bool storm=game && f.Seconds<=15 && f.phase==2;
             powder.Draw(Eye,t,dt,storm,Economy,ar);
         }

@@ -281,6 +281,14 @@ def effects():
     fx("Crowd",1.65,[(0,roar(),.87),(.073,clap(),.18),(.16,jingle(),.13)],.65,.34)
     fx("End",2.25,[(0,bell,.56),(.1,tabla(92),.67),(.21,roar(),.59)]+
        [(.134*i+.32,chime(tone(note),.68,.39),.53) for i,note in enumerate((62,65,69,72,74))],.74,.53)
+    # Short, pitched ice-on-wood transients distinguish a glance, hook and jab.
+    t=axis(.55)
+    ice=ring(t,1340,[(1,.52),(1.68,.26),(2.63,.13),(4.11,.046)],.071)
+    swath=noise(t,740,3960)*env(t,.025,.103)
+    fx("Cut",.37,[(0,impact(.23),.82),(0,ice,.69),(.012,swath,.34),(.021,wood,.41)],.78)
+    fx("Reap",.51,[(0,impact(.69),.91),(.007,ring(t,816,[(1,.56),(2.4,.22),(4.15,.17)],.146),.67),
+                   (.013,swath,.46),(.073,clap(),.19)],.78)
+    fx("Point",.41,[(0,impact(.41),.92),(.003,wood,.55),(.009,ice,.52),(.043,tabla(178,True),.25)],.79)
     demo=np.zeros((len(rendered)*2*RATE,))
     for i,(name,y) in enumerate(rendered.items()):
         mix(demo,y,i*2*RATE,1)

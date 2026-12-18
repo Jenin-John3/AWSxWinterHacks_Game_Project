@@ -8,7 +8,6 @@ namespace Brrcade
     {
         static readonly string[] moveIcons={"","Punch","Kick","Grab","Slam"};
         static readonly string[] moveLabels={"","PUNCH","KICK","GRAPPLE","SLAM"};
-        static readonly float[] stamina={0,11,19,14,28};
         static readonly Vector2 homeStick=new Vector2(204,702);
         readonly float[] pushed=new float[5];
         int button,stickId=int.MinValue;
@@ -87,13 +86,15 @@ namespace Brrcade
             if(guarding)ui.Icon("Lock",knob.x,knob.y,51,Dark);
             else ui.Dot(knob.x,knob.y,23,Alpha(Blue,.67f));
             bool hold=me.Action==Move.Hold,grabbed=me.Action==Move.Held;
+            int kit=frame.Gear(Seat);
             bool canFinish=hold && frame.Side(1-Seat).Health<=30 && me.Energy>=20;
             for(int i=1;i<=4;i++){
                 var pos=ActionCenter(i);
                 float pressed=Clamp01((pushed[i]-Now)*12);
                 float d=Diameter(i)-pressed*12;
-                bool prompt=grabbed && i==3 || hold && i==4 && me.Energy>=20 || i==2 && me.Combo==2;
-                bool low=me.Energy<(hold?i==4?20:6:grabbed && i==3?9:stamina[i]);
+                bool low=grabbed?i!=3 || me.Energy<9:hold?i==3 || i==4 && me.Energy<20:
+                    me.Energy<Gear.Energy(kit,i)+me.Surcharge(i);
+                bool prompt=!low && (grabbed && i==3 || hold && i==4 || !hold && i==2 && me.Combo==2);
                 var paint=low?Line:i==1?Gold:i==2?Sky:i==3?Frost:Red;
                 Color ink=low?Dull:Night;
                 if(prompt){
@@ -104,8 +105,12 @@ namespace Brrcade
                 ui.Dot(pos.x,pos.y+2,d+3,Alpha(Night,.94f));
                 ui.Dot(pos.x,pos.y,d,paint);
                 ui.Dot(pos.x,pos.y,d-14,Alpha(White,.71f),3);
-                ui.Icon(moveIcons[i],pos.x,pos.y-d*.089f,d*.48f,ink);
-                string caption=i==3 && grabbed?"ESCAPE":i==4 && canFinish?"FINISH":i==2 && hold?"THROW":moveLabels[i];
+                bool armed=kit!=0 && !hold && !grabbed;
+                string icon=hold && i<=2?"Again":grabbed && i==3?"Arrow":
+                    armed && i==1?Gear.Icons[kit]:armed && i==2?"Heavy":moveIcons[i];
+                ui.Icon(icon,pos.x,pos.y-d*.089f,d*.48f,ink);
+                string caption=i==3 && grabbed?"ESCAPE":i==4 && canFinish?"FINISH":i<=2 && hold?"THROW":
+                    armed && i==1?Gear.Quick[kit]:armed && i==2?Gear.Heavy[kit]:moveLabels[i];
                 ui.Mid(caption,pos.x,pos.y+d*.213f,(int)(d*.163f),ink,Face.Title,d*.9f);
             }
         }

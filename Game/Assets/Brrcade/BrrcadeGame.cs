@@ -10,7 +10,7 @@ namespace Brrcade
     // presentation and online transport never have to know about menus.
     public sealed partial class BrrcadeGame : MonoBehaviour
     {
-        enum Page { Splash,Home,Pick,Invite,View,Placement,Connecting,Lobby,Live,Failed }
+        enum Page { Splash,Home,Pick,Style,Invite,View,Placement,Connecting,Lobby,Live,Failed }
         enum Sheet { None,Options,Help,About,Break,Leave,Policy }
         enum Role { Host,Guest,Fan,Practice }
         const string CodeKeys="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -82,7 +82,7 @@ namespace Brrcade
             firstTap=Now+.19f;
             input.Block();
             ResetInput();
-            if(where==Page.Home || where==Page.Pick)spin=0;
+            if(where==Page.Home || where==Page.Pick || where==Page.Style)spin=0;
             if(where==Page.Live || where==Page.Placement || where==Page.Lobby)Screen.sleepTimeout=SleepTimeout.NeverSleep;
             else Screen.sleepTimeout=SleepTimeout.SystemSetting;
         }
@@ -93,17 +93,17 @@ namespace Brrcade
         void Tip(string message,float seconds=2.3f){prompt=Now+seconds;notice=message;}
         void Release(){
             link?.Dispose();link=null;
-            table.End();frame=null;realigning=false;
+            table.End();frame=null;realigning=false;editing=false;gear=0;
             court.Reset();lastPhase=-1;lastRound=0;
         }
         void Home(){Release();Go(Page.Home);}
         void Select(Role role){
-            mode=role;code="";hero=PlayerPrefs.GetInt("hero",0)==1?1:0;
+            mode=role;code="";gear=0;editing=false;hero=PlayerPrefs.GetInt("hero",0)==1?1:0;
             Go(Remote?Page.Invite:Page.Pick);
         }
         void StartRoom(){
             link?.Dispose();
-            link=new MatchLink(Seat,hero,Remote?code:"",Placed?table.Layout:null);
+            link=new MatchLink(Seat,hero,Remote?code:"",Placed?table.Layout:null,gear);
             Go(Page.Connecting);
         }
         void ChooseAR(){
@@ -120,12 +120,13 @@ namespace Brrcade
             if(Solo){PracticeRound(1);return;}
             if(mode==Role.Host){StartRoom();return;}
             if(link==null){Home();return;}
-            if(mode==Role.Guest)link.Ready();
+            if(mode==Role.Guest)link.Ready(gear);
             if(frame!=null && frame.phase>0)Go(Page.Live);else Go(Page.Lobby);
         }
         void PracticeRound(int number){
             uint seed=unchecked((uint)(DateTime.UtcNow.Ticks^Environment.TickCount));
-            bot.Start(0,seed,number);frame=bot.Current;court.Reset();
+            int rival=gear==0?0:1+(int)(seed%3);
+            bot.Start(0,seed,number,gear,rival,warmup);frame=bot.Current;court.Reset();
             Go(Page.Live);UpdatePhase();
         }
         void Fail(string message){
@@ -140,10 +141,20 @@ namespace Brrcade
             frame=link.State;
             if(page==Page.Connecting){
                 code=link.Code;
-                if(Remote)Go(Page.View);
+                if(mode==Role.Guest){
+                    gear=frame.g0==0?0:previousWeapon;
+                    Go(Page.Style);
+                }else if(Fan)Go(Page.View);
                 else Go(Page.Lobby);
             }
-            if(page==Page.Lobby && frame.phase>0)Go(Page.Live);
+            if(frame.phase>0 && (page==Page.Lobby || editing || realigning && page==Page.Placement)){
+                if(realigning){
+                    // A guest may have begun a rescan just as the host
+                    // started the fight. Restore a playable camera immediately.
+                    table.End();realigning=false;court.Reset();
+                }
+                editing=false;Go(Page.Live);
+            }
         }
         void UpdatePhase(){
             if(!Live)return;
@@ -193,22 +204,24 @@ namespace Brrcade
             if(input.Back && !input.Closed)Back();
             UpdatePhase();Tick();
             var shot=page switch{
-                Page.Pick=>Shot.Pick,
+                Page.Pick or Page.Style=>Shot.Pick,
                 Page.Lobby or Page.Connecting=>Shot.Waiting,
                 Page.Placement when table.Displaying=>Shot.Preview,
                 Page.Live=>Shot.Match,
                 _=>Shot.Poster
             };
             float ageOfFrame=link!=null && frame!=null && frame.Playing?Max(0,Now-link.ReceivedAt):0;
-            float axis=shot==Shot.Pick?.706f:shot==Shot.Waiting?.718f:shot==Shot.Match?.686f:.702f;
+            float axis=page==Page.Style?.707f:shot==Shot.Pick?.706f:shot==Shot.Waiting?.718f:shot==Shot.Match?.686f:.702f;
             axis=(input.Area.xMin+axis*input.Area.width)/input.PixelsWide;
-            court.Draw(shot,table,frame,First,clock,delta,elapsed,axis,spin,ageOfFrame);
+            court.Draw(shot,table,frame,page==Page.Style && !Placed?PreviewHero:First,clock,delta,elapsed,axis,spin,ageOfFrame,
+                gear,page==Page.Style || page==Page.Placement?Seat:-1);
             ui.Begin(clock);
             ui.Off=sheet!=Sheet.None;
             switch(page){
                 case Page.Splash:Splash();break;
                 case Page.Home:Front();break;
                 case Page.Pick:Pick();break;
+                case Page.Style:FightStyle();break;
                 case Page.Invite:Invite();break;
                 case Page.View:View();break;
                 case Page.Placement:Place();break;
@@ -240,9 +253,10 @@ namespace Brrcade
                     if(realigning){realigning=false;Go(frame!=null && frame.phase>0?Page.Live:Page.Lobby);}
                     else Go(Page.View);
                     break;
+                case Page.Style:CloseGear(false);break;
                 case Page.View:
-                    if(Remote){Release();Go(Page.Invite);}
-                    else Go(Page.Pick);
+                    if(Fan){Release();Go(Page.Invite);}
+                    else Go(Page.Style);
                     break;
                 case Page.Lobby:Open(Sheet.Leave);break;
                 case Page.Live:Open(Result?Sheet.Leave:Sheet.Break);break;

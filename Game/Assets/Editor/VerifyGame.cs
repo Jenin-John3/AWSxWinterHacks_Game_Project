@@ -73,6 +73,35 @@ namespace Heisenet.Editor
                 Require(ring.Current.winner!=0 && ring.Current.Tick<=5100,"A round must terminate");
             }
             Debug.Log("PASS 48 Unity native practice matches on both sides");
+            int count=0;
+            for(int gear=0;gear<=3;gear++)for(int opponent=0;opponent<=3;opponent++){
+                if((gear==0)!=(opponent==0)){
+                    bool rejected=false;
+                    try{ring.Start(0,71,1,gear,opponent);}catch(ArgumentException){rejected=true;}
+                    Require(rejected,"Mixed fist and weapon mode");
+                    continue;
+                }
+                for(int seat=0;seat<2;seat++)for(int easy=0;easy<2;easy++){
+                    ring.Start(seat,(uint)(19+count),1,gear,opponent,easy==1);
+                    var f=ring.Current;
+                    for(int tick=0;tick<5500 && f.phase!=3;tick++){
+                        var delta=f.Side(1-seat).Position-f.Side(seat).Position;
+                        var d=delta.normalized;
+                        ring.Update(1f/60,new Vector2(d.x,d.z),delta.magnitude<1.6f && tick%22==0?1+(tick/22)%4:0);
+                        Require(f.Valid && f.g0==gear && f.g1==opponent,"Style or frame shape");
+                        Require(delta.magnitude>=1.009f,"Weapons collision overlap");
+                        for(int i=0;i<2;i++){
+                            var p=f.Side(i);
+                            Require(p.Health>=0 && p.Health<=100 && p.Energy>=0 && p.Energy<=100,"Health or stamina");
+                            if(p.Action==Move.Punch || p.Action==Move.Kick)
+                                Require(Gear.Windup(f.Gear(i),p.Action==Move.Kick)<p.Duration,"Animation timing");
+                        }
+                    }
+                    Require(f.winner!=0 && f.Tick<=5100,"Weapon match must terminate");
+                    count++;
+                }
+            }
+            Debug.Log("PASS "+count+" practice pairings, both difficulties and seats, six invalid pairings");
         }
 
         public static void Network()
@@ -81,7 +110,7 @@ namespace Heisenet.Editor
             var opened=Time.realtimeSinceStartup;
             var clients=new List<MatchLink>();
             MatchLink Open(int seat,string id){
-                var member=new MatchLink(seat,1,id,new[]{.52f,.49f,.22f,.02f,31f});
+                var member=new MatchLink(seat,1,id,new[]{.52f,.49f,.22f,.02f,31f},seat==0?Gear.Scythe:0);
                 clients.Add(member);return member;
             }
             void Wait(Func<bool> until,string note,float timeout=12){
@@ -103,11 +132,17 @@ namespace Heisenet.Editor
                 Wait(()=>second.Connected && fan.Connected && second.State!=null && fan.State!=null,"player and audience");
                 Require(host.HasControl && second.HasControl && !fan.HasControl,"Cedar role mismatch");
                 Require(fan.Layout[4]==31 && second.Layout[0]==.52f,"alignment mismatch");
-                second.Ready();Wait(()=>host.State.ready==3,"ready");
+                second.Ready();Wait(()=>host.State.ready==3 && !host.State.CanStart,"disagreement");
+                Require(host.State.g0==Gear.Scythe && host.State.g1==0,"Player mode consent");
+                second.Edit();Wait(()=>host.State.ready==1,"player editing");
+                second.Ready(Gear.Spear);Wait(()=>host.State.CanStart,"agreed");
+                host.Edit();Wait(()=>second.State.ready==2,"host editing");
+                host.Ready(Gear.Katana);Wait(()=>second.State.CanStart && second.State.g0==Gear.Katana,"host confirmed");
                 host.Start();Wait(()=>host.State.Playing && second.State.Playing && fan.State.Playing,"bell");
                 fan.Cheer();Wait(()=>host.State.cheers==1 && fan.LastAllowed,"cheer");
                 second.Focus(false);Wait(()=>host.State.paused==2,"disconnection");
                 second.Focus(true);Wait(()=>second.Connected && host.State.Playing && second.State.Playing,"resume");
+                Require(second.State.g1==Gear.Spear && second.State.g0==Gear.Katana,"Reconnected gear mismatch");
                 int last=-100;
                 Wait(()=>{
                     Frame f=host.State;
@@ -126,6 +161,7 @@ namespace Heisenet.Editor
                 for(int i=0;i<64;i++)Require(host.State.a[i]==second.State.a[i] && host.State.a[i]==fan.State.a[i],"State mismatch");
                 host.Again();second.Again();
                 Wait(()=>host.State.round==2 && second.State.round==2 && fan.State.round==2,"rematch");
+                Require(host.State.g0==Gear.Katana && fan.State.g1==Gear.Spear,"Rematch gear mismatch");
                 Debug.Log($"PASS Unity clients, authoritative KO, Cedar {host.Engine}, elapsed {Time.realtimeSinceStartup-opened:0.00}s");
             }finally{
                 foreach(var c in clients)c.Dispose();

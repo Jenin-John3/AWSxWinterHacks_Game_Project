@@ -77,16 +77,16 @@ namespace Brrcade
             ui.Label(text,x+146,y+24,w-146,27,Paper,Face.Copy);
         }
         void Guide(float x,float w){
-            ui.Label(lesson==0?"FIRST BOUT":lesson==1?"THROWS & FINISHERS":lesson==2?"PLAY THE WINTER":"SHARE A TABLE",x,137,w,54,Paper,Face.Title);
+            ui.Label(lesson==0?"FIRST BOUT":lesson==1?"THROWS & FINISHERS":lesson==2?"PLAY THE WINTER":lesson==3?"SHARE A TABLE":"PICK A WEAPON",x,137,w,54,Paper,Face.Title);
             switch(lesson){
                 case 0:
                     HelpRow(x,281,w,"Play","MOVE AND GUARD","Drag the left stick. Pull away from your rival to guard.",Sky);
-                    HelpRow(x,439,w,"Punch","MIX YOUR STRIKES","Jab twice, then kick. Repeated moves cost extra stamina.",Gold);
+                    HelpRow(x,439,w,"Punch","MIX YOUR STRIKES","Two quick hits, then a heavy one. Repeats cost extra stamina.",Gold);
                     HelpRow(x,597,w,"Cup","WIN IN 75 SECONDS","Knock them out or lead on health. A tie adds 10 seconds.",Mint);
                     break;
                 case 1:
                     HelpRow(x,281,w,"Grab","GET CLOSE","Grapple beats guard. Tap grapple early to escape a hold.",Sky);
-                    HelpRow(x,439,w,"Kick","SEND THEM FLYING","After a grab, tap kick to throw or slam for a heavy hit.",Gold);
+                    HelpRow(x,439,w,"Kick","SEND THEM FLYING","After a grab, tap Throw or spend more stamina on Slam.",Gold);
                     HelpRow(x,597,w,"Slam","FINISH WITH A SLAM","With 20 stamina in a hold, slam a rival at 30 health or less.",Red);
                     break;
                 case 2:
@@ -94,16 +94,21 @@ namespace Brrcade
                     HelpRow(x,439,w,"Frost","WATCH THE ICE","Blue patches reduce grip. They spread in the final 15 seconds.",Sky);
                     HelpRow(x,597,w,"Cheer","BRING THE CROWD","Spectators can change their angle and send a cheer.",Mint);
                     break;
-                default:
+                case 3:
                     HelpRow(x,281,w,"Camera","SET A SAFE STAGE","Scan a clear, well-lit surface. Tap, drag, pinch and twist.",Gold);
                     HelpRow(x,439,w,"Lock","MARK A, THEN B","Mark one clear edge. Press Show A + B to guide friends.",Sky);
                     HelpRow(x,597,w,"Orbit","CHECK THE VIEW","Match the red side. Swap A / B or drag to fine-tune.",Mint);
                     break;
+                default:
+                    HelpRow(x,281,w,"Katana","KATANA   /   SLASH + CLEAVE","Fast combos. Stay close, or you will miss.",Gold);
+                    HelpRow(x,439,w,"Scythe","SCYTHE   /   HOOK + SWEEP","Covers a wide arc. Leave time to recover.",Mint);
+                    HelpRow(x,597,w,"Spear","SPEAR   /   JAB + THRUST","Long reach. Line it up and keep a gap for full damage.",Sky);
+                    break;
             }
             if(lesson>0 && ui.Tile("Back",x+40,742,75))lesson--;
-            for(int i=0;i<4;i++)ui.Dot(x+162+44*i,742,lesson==i?24:16,lesson==i?Sun:Line);
-            if(ui.Button(x+w-394,696,394,90,lesson==3?"GOT IT":"NEXT",lesson==3?"Check":"Arrow",Dye.Sun,true,32)){
-                if(lesson<3)lesson++;
+            for(int i=0;i<5;i++)ui.Dot(x+162+44*i,742,lesson==i?24:16,lesson==i?Sun:Line);
+            if(ui.Button(x+w-394,696,394,90,lesson==4?"GOT IT":"NEXT",lesson==4?"Check":"Arrow",Dye.Sun,true,32)){
+                if(lesson<4)lesson++;
                 else {Save("coached",true);Close(from);}
             }
         }
