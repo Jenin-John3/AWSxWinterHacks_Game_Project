@@ -65,9 +65,9 @@ namespace Brrcade
             bool mirchi=hero==0;
             Color color=mirchi?Red:Sky;
             ui.Label(mirchi?"MIRCHI":"KULLU",x-3,279,w,119,Paper,Face.Title);
-            ui.Label(mirchi?"RED PANDA   /   SPICE CLUB":"MOUNTAIN YAK   /   ICE CLUB",x+1,355,w,28,color,Face.Sport);
+            ui.Label(mirchi?"SPICE CLUB   /   RED CORNER":"ICE CLUB   /   BLUE CORNER",x+1,355,w,28,color,Face.Sport);
             ui.Label(mirchi?"Quick fists. Short fuse.":"Soft wool. Hard landings.",x,428,w,37,Paper,Face.Round);
-            ui.Label(mirchi?"Keeps a chilli tucked in each glove.":"Has never lost a snowball fight.",x,476,w,28,Dull,Face.Copy);
+            ui.Label(mirchi?"Wears that lucky hat even in summer.":"Has never lost a snowball fight.",x,476,w,28,Dull,Face.Copy);
             ui.Label(Solo?"Face the other fighter in an offline bout.":"Your friend gets the other fighter.",x,535,w,26,Frost,Face.Copy);
             if(ui.Button(x,603,(w-18)*.5f,80,"MIRCHI",mirchi?"Check":null,mirchi?Dye.Fire:Dye.Ink,true,31))PickHero(0);
             if(ui.Button(x+(w+18)*.5f,603,(w-18)*.5f,80,"KULLU",mirchi?null:"Check",mirchi?Dye.Ink:Dye.Ice,true,31))PickHero(1);

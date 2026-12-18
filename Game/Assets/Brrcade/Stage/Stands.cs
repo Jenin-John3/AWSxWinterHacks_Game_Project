@@ -15,21 +15,26 @@ namespace Brrcade
             public bool flag;
             public int guest;
         }
-        readonly Fan[] spectators=new Fan[16];
+        readonly Fan[] spectators=new Fan[12];
+        readonly GameObject gallery;
+        public void Show(bool show){if(gallery.activeSelf!=show)gallery.SetActive(show);}
         float shock,ovation,boo;
         int lastGuests=-1;
         public Stands(Transform parent)
         {
-            string[] names={"Umpa","Golu","Pip","Nim","Pip","Umpa","Nim","Golu","Pip","Nim","Golu","Pip","Umpa","Golu","Nim","Pip"};
+            gallery=new GameObject("Snow bank");gallery.transform.SetParent(parent,false);
+            string[] names={"Pip","Golu","Nim","Pip","Golu","Umpa","Golu","Pip","Golu","Pip","Umpa","Nim"};
+            float[] angles={-14,14,-51,51,-91,91,-122,122,-147,147,-171,171};
             for(int i=0;i<spectators.Length;i++){
-                float a=i*22.5f;
-                var model=new Figure(names[i],parent);
+                float a=angles[i];
+                var model=new Figure(names[i],gallery.transform);
                 var f=spectators[i]=new Fan{
                     root=model.Root,body=model["Body"],head=model["Head"],left=model["HandL"],right=model["HandR"],eyes=model["Eyes"],
-                    figure=model,flag=names[i]=="Nim",guest=(i*7+5)%16,
-                    seat=Quaternion.Euler(0,a,0)*Vector3.forward*3.982f,
+                    figure=model,flag=names[i]=="Nim",guest=i,
+                    seat=Quaternion.Euler(0,a,0)*Vector3.forward*3.898f-Vector3.up*.077f,
                     face=Quaternion.Euler(0,a+180,0),pace=3.1f+(i*31%13)*.178f,delay=(i*53%17)*.31f
                 };
+                f.root.localScale=Vector3.one*.77f;
                 f.root.localPosition=f.seat;f.root.localRotation=f.face;
             }
         }
@@ -44,6 +49,9 @@ namespace Brrcade
             for(int i=0;i<spectators.Length;i++){
                 var f=spectators[i];
                 bool fan=f.guest<guests;
+                bool visible=i<6 || fan;
+                if(f.root.gameObject.activeSelf!=visible)f.root.gameObject.SetActive(visible);
+                if(!visible)continue;
                 if(lastGuests!=guests)f.figure.Light(fan?.14f:0,fan?new Color(1.06f,1.06f,1.17f):Color.white);
                 float t=time*f.pace+f.delay;
                 float wave=Sin(1.52f*t);

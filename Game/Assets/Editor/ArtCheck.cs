@@ -42,13 +42,14 @@ namespace Heisenet.Editor
             left.Root.localPosition=new Vector3(.93f,0,0);left.Root.localRotation=Quaternion.Euler(0,-23,0);
             right.Root.localPosition=new Vector3(-.93f,0,0);right.Root.localRotation=Quaternion.Euler(0,23,0);
             left.Display(2.24f);right.Display(2.24f);
-            Still("Lineup",new Vector3(0,1.59f,5.2f),Vector3.up*1.01f,26);
+            Still("Lineup",new Vector3(0,1.59f,5.2f),Vector3.up*1.19f,29);
             var ring=new Figure("Akhada",root);
             string[] names={"Pip","Golu","Nim","Umpa"};
-            for(int i=0;i<16;i++){
+            for(int i=0;i<6;i++){
                 var f=new Figure(names[i%4],root);
-                f.Root.localPosition=Quaternion.Euler(0,i*22.5f,0)*Vector3.forward*3.982f;
-                f.Root.localRotation=Quaternion.Euler(0,180+i*22.5f,0);
+                f.Root.localPosition=Quaternion.Euler(0,-80+i*32,0)*Vector3.forward*3.898f-Vector3.up*.077f;
+                f.Root.localScale=Vector3.one*.77f;
+                f.Root.localRotation=Quaternion.Euler(0,100+i*32,0);
             }
             var practice=new Practice();practice.Start(0,3139);
             var frame=practice.Current;

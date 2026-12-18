@@ -4,7 +4,7 @@
 
 ## Original work
 
-- **Characters and world.** Mirchi the red panda, Kullu the mountain yak, Golu, Nim, Pip, Umpa, the arena and the trophy come from our [Blender scripts](../Tools/Art). The [game model data](../Game/Assets/Resources/Art) is exported directly from those rigs. Match state drives their animation, including foot placement, contact, throws, recovery and reactions.
+- **Characters and world.** Mirchi in a red pom-pom hat, Kullu in a blue bear hood, Golu, Nim, Pip, Umpa, the arena, sporting weapons and the trophy come from our [Blender scripts](../Tools/Art). The [game model data](../Game/Assets/Resources/Art) is exported directly from those rigs. Match state drives their animation, including foot placement, contact, throws, recovery and reactions.
 - **Visual identity.** The Brrcade crest, Winter Akhada lettering, illustrated mountain market, icon set, shader effects and interface artwork were built for this project. See the [illustration tools](../Tools/Brand) and [shaders](../Game/Assets/Resources/Shaders).
 - **Music and sound.** The Snow Market and Dhol layers and game effects are synthesised by the [original score generator](../Tools/Sound/score.py). There are no sampled songs, licensed commercial recordings or external character voices.
 - **Game and network.** The [match engine](../Game/Assets/Plugins/Android/Akhada.cpp) runs in both practice and the online referee. [Room policies](../Relay/permissions.mjs) use the AWS open-source Cedar project. The deployed game service runs on Cloudflare.

@@ -164,24 +164,23 @@ namespace Brrcade
                 int side=lobby?(i^hero):i;
                 float dir=side==0?1:-1;
                 float a=single?-11+Sin(t*.91f)*14+focus:dir*-25;
-                var pos=new Vector3(single?0:dir*.952f,0,single?0:side==0?.075f:-.075f);
+                var pos=new Vector3(single?0:dir*.874f,0,single?0:side==0?.075f:-.075f);
                 actor.Root.localRotation=Quaternion.Euler(0,a,0);
                 actor.Root.localPosition=pos;
                 actor.Display(t,single?Max(0,.82f-Abs(Repeat(t*.47f,4)-1)*2):.018f);
                 shadows[i].Draw(pos,.876f,.018f,.86f,a,.63f);
             }
-            stands.Draw(t,Time.unscaledDeltaTime,Vector3.zero,0,false,false,Economy);
-            float width=single?2.89f:3.46f;
+            float width=single?3.28f:3.69f;
             width*=Max(1,1.69f/studio.aspect);
             float fov=2*Atan(width*.5f/5.6f)*Rad2Deg;
             if(lobby)fov*=1.046f;
-            Lens(new Vector3(.085f*Sin(t*.44f),1.97f,5.55f),new Vector3(0,1.11f,0),fov,axis,t);
+            Lens(new Vector3(.085f*Sin(t*.44f),1.82f,5.55f),new Vector3(0,1.17f,0),fov,axis,t);
         }
         void Angles(Frame f,float elapsed,float t,float dt,float axis)
         {
             Vector3 middle=Vector3.zero;
             float gap=3.04f,late=0,heading=yaw,tilt=pitch;
-            float height=.72f,span=5.25f;
+            float height=.88f,span=5.43f;
             if(f!=null){
                 var a=f.Side(0);var b=f.Side(1);
                 middle=(a.Position+b.Position)*.5f;
@@ -190,7 +189,7 @@ namespace Brrcade
                     float u=Clamp01(f.ms/3200f);
                     float k=SmoothStep(0,1,u);
                     heading-=k*21;tilt=Lerp(tilt,13,k);
-                    span=Lerp(span,3.84f,k);height=Lerp(height,1.03f,k);
+                    span=Lerp(span,4.27f,k);height=Lerp(height,1.23f,k);
                 }
                 if(f.phase==3 && f.winner!=3){
                     late=SmoothStep(0,1,Clamp01((elapsed-.45f)/1.05f));
@@ -198,7 +197,7 @@ namespace Brrcade
                     middle=Vector3.Lerp(middle,winner.Position,late);
                     tilt=Lerp(tilt,13,late);
                     heading+=DeltaAngle(heading,Atan2(-winner.Forward.x,-winner.Forward.z)*Rad2Deg)*late;
-                    span=Lerp(span,3.79f,late);height=Lerp(height,1.39f,late);
+                    span=Lerp(span,4.53f,late);height=Lerp(height,1.63f,late);
                 }
             }
             float scale=1+Max(0,1.64f-studio.aspect)*.38f;
@@ -288,8 +287,8 @@ namespace Brrcade
                 }
                 var cup=trophy.Root;
                 cup.gameObject.SetActive(true);
-                cup.localPosition=p.Position+Vector3.up*(2.19f+.084f*Sin(t*3.2f));
-                cup.localScale=Vector3.one*(.68f*(1+2.7f*Pow(u-1,3)+1.7f*Pow(u-1,2)));
+                cup.localPosition=p.Position+Vector3.up*(2.61f+.065f*Sin(t*3.2f));
+                cup.localScale=Vector3.one*(.58f*(1+2.7f*Pow(u-1,3)+1.7f*Pow(u-1,2)));
                 cup.localRotation=Quaternion.Euler(0,t*88,0);
             }
         }
@@ -303,6 +302,7 @@ namespace Brrcade
             bounds.Show(preview);
             if(preview)bounds.Draw(Vector3.zero,3.86f,.032f,.91f+.085f*Sin(t*8));
             bool game=f!=null && shot==Shot.Match;
+            stands.Show(game || ar && table.Confirmed);
             bool won=game && f.phase==3 && f.winner!=3 && elapsed>.48f;
             if(!won && trophy.Root.gameObject.activeSelf)trophy.Root.gameObject.SetActive(false);
             if(!game){
@@ -321,7 +321,7 @@ namespace Brrcade
                     shadows[i].Show(true);
                     shadows[i].Draw(actor.Root.localPosition,.82f,.023f,.85f,0,.71f);
                 }
-                stands.Draw(t,dt,Vector3.zero,0,false,false,Economy);
+                if(table!=null && table.Confirmed)stands.Draw(t,dt,Vector3.zero,f?.fans??0,false,false,Economy);
                 if(!ar)Angles(null,0,t,dt,axis);
             }else Portrait(shot,hero,t,spin,axis);
             bool storm=game && f.Seconds<=15 && f.phase==2;

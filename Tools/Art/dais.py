@@ -1,86 +1,42 @@
-"""An enamel dhol-shaped platform with a woven border and a rangoli of ice."""
+"""A soft snow bank around one clean competition line and a debossed frost mark."""
 from sculpt import *
-navy='102642';blue='134663';deep='116384';mat='197c92';snow='daffff';sea='44acb5'
-gold=gloss('f9ad40',151);light='ffdf8f';coral='ea4938';rasp='a12446'
+navy='18325b';snow='effbff';light='ffdf8f';coral='ea4938';rasp='a12446'
+gold=gloss('f9ad40',151)
+
 def p(a,r,y=0):return (r*sin(a),y,r*cos(a))
 def ring():
     m=Model('Akhada')
-    def flange(radius,y,h,c,bevel=.018):
-        m.band(0,y,0,radius,radius,h,c,80,bevel)
-    def circle(radius,width,y,c,n=80):
-        for i in range(n):
-            a=i*TAU/n;b=(i+1)*TAU/n
+    def base(r,y,h,c,bevel=.018):
+        m.band(0,y,0,r,r,h,c,84,bevel)
+    def stripe(radius,width,y,c):
+        for i in range(84):
+            a=i*TAU/84;b=(i+1)*TAU/84
             m.face([p(a,radius-width,y),p(a,radius,y),p(b,radius,y),p(b,radius-width,y)],c,(0,1,0))
-    def petal(a,r,y,length,width,c,curve=0):
-        side=width/r
-        m.face([p(a,r-length,y),p(a-side,r,y),p(a+curve,r+length,y),p(a+side,r,y)],c,(0,1,0))
-    flange(3.54,-.318,.124,navy,.045)
-    flange(3.6,-.27,.065,gold)
-    flange(3.565,-.159,.215,rasp,.025)
-    flange(3.61,-.085,.071,gold)
-    flange(3.595,-.04,.08,blue,.031)
-    flange(3.435,-.021,.043,'196880',.018)
-    # Dhol lacing and pennant borders.
-    for i in range(64):
-        a=TAU*i/64;b=TAU*(i+1)/64
-        m.tube([p(a,3.569,-.246 if i%2 else -.09),p(b,3.569,-.09 if i%2 else -.246)],.022,light,6)
-        if i%2:m.oval(p(a,3.573,-.216),(.049,.051,.049),gold,n=7,m=5)
-    circle(3.579,.043,.002,gold)
-    circle(3.502,.014,.002,light)
-    circle(3.41,.208,.001,navy)
-    circle(3.424,.023,.003,sea)
-    circle(3.205,.038,.003,gold)
-    circle(3.127,.014,.003,'8cd6d3')
-    circle(2.97,.014,.003,'71c2c6')
-    for i in range(96):
-        a=TAU*i/96
-        petal(a,3.305,.004,.081,.082,coral if i%2 else light)
-        if i%2==0:petal(a,3.304,.006,.033,.034,navy)
-        if i%3==0:petal(a,3.047,.005,.047,.035,'a4e1d5')
-    # An etched blue central medallion. Passages of plain mat leave the
-    # fighters and the tactical overlays readable even in a close camera.
-    circle(1.47,.026,.002,'429eab')
-    circle(1.392,.024,.002,'4cabb4')
-    circle(1.355,.285,.001,'19718a')
-    circle(1.106,.021,.003,sea)
-    for i in range(24):
-        a=TAU*i/24
-        petal(a,1.233,.003,.112,.096,'40a0ae' if i%2 else '2a8b9c')
-        if i%2==0:
-            petal(a,1.625,.002,.111,.056,'3796a4')
-            petal(a,2.781,.002,.062,.054,'51aeb3')
+    # The rim doubles as a continuous seat, below the level of play.
+    base(4.11,-.267,.226,'30588c',.065)
+    base(4.18,-.188,.125,'badfe9',.052)
+    base(4.18,-.126,.095,snow,.043)
+    base(3.60,-.094,.134,'2966a4',.047)
+    base(3.53,-.046,.092,'317fac',.04)
+    stripe(3.418,.061,.002,'c2edfa')
+    # Tiny paired colour marks make a 180-degree reversal obvious.
+    for side,c in [(-1,coral),(1,'194789')]:
+        x=side*3.385
+        m.face([(x-.092,.004,.35),(x+.092,.004,.35),(x+.092,.004,-.35),(x-.092,.004,-.35)],c,(0,1,0))
+    # One restrained tone-on-tone snowflake.
+    def mark(angle,u,v,r):
+        s=sin(angle);c=cos(angle)
+        def pt(x,z):return (s*z+c*x,.003,c*z-s*x)
+        x,z=u;xx,zz=v
+        d=max(.001,((xx-x)**2+(zz-z)**2)**.5)
+        a=(zz-z)*r/d;b=(x-xx)*r/d
+        m.face([pt(x-a,z-b),pt(x+a,z+b),pt(xx+a,zz+b),pt(xx-a,zz-b)],'519cc0',(0,1,0))
     for i in range(6):
-        a=TAU*i/6
-        petal(a,.529,.004,.503,.077,'65bdc0')
-        petal(a+pi/6,.492,.004,.235,.072,sea)
-        for s in (-1,1):
-            m.face([p(a,.558,.005),p(a+.035*s,.482,.005),p(a+.245*s,.715,.005),p(a+.244*s,.795,.005)],
-                   '6ec1bf',(0,1,0))
-    m.star((0,.006,0),.312,'9eded0',6,.002,0,True)
-    m.star((0,.009,0),.201,mat,6,.002,0,True)
-    # Low mooring posts stay below the wrestlers' knees. Rope arcs follow
-    # the rim so the camera can move all around the playing surface.
-    for i in range(8):
-        a=TAU*(i+.5)/8;x,_,z=p(a,3.615)
-        m.band(x,-.075,z,.152,.152,.361,navy,12,.03)
-        m.band(x,.091,z,.15,.15,.075,gold,12,.02)
-        m.band(x,.156,z,.113,.113,.103,coral if i%2 else deep,12,.017)
-        m.band(x,.213,z,.132,.132,.041,gold,12,.012)
-        m.oval((x,.248,z),(.127,.064,.127),snow,n=11,m=6)
-        for h,c,r in ((.1,light,.022),(.015,coral,.027)):
-            m.tube([p(a+j*TAU/80,3.613,h-.031*sin(pi*j/10)) for j in range(11)],r,c,6)
-        for k in range(3):
-            b=a+(.3+k*.2)*TAU/8;cx,_,cz=p(b,3.582)
-            m.oval((cx,.036,cz),(.082,.058,.086),'caeef2',n=8,m=5)
-    # Stadium pods. Guests stand outside the attack and camera sight lines.
-    for i in range(16):
-        a=TAU*i/16
-        x,_,z=p(a,3.982)
-        m.band(x,-.23,z,.405,.405,.291,navy,14,.052)
-        m.band(x,-.131,z,.423,.423,.099,gold if i%4==0 else deep,14)
-        m.band(x,-.069,z,.441,.441,.094,'bce9eb',14,.036)
-        m.band(x,-.034,z,.383,.383,.059,snow,14,.025)
+        angle=TAU*i/6
+        mark(angle,(0,0),(0,.893),.053)
+        for side in (-1,1):mark(angle,(0,.495),(.228*side,.707),.047)
     return m
+
 def trophy():
     m=Model('Trophy')
     m.band(0,.086,0,.344,.344,.17,navy,20,.036)

@@ -110,7 +110,7 @@ class Model:
             a=angle+TAU*i/(points*2);r=size*(.44 if i%2 else 1)
             rim.append(p+V((r*cos(a),0,r*sin(a)) if top else (r*cos(a),r*sin(a),0)))
         for i,b in enumerate(rim):self.face([p+normal*thickness,rim[i-1],b],haze(c,1 if i%2 else .84),normal)
-    def bake(self,ao=0.0,passes=9):
+    def bake(self,ao=0.0,passes=9,strength=.53):
         for i,n in enumerate(self.normals):
             if n.length_squared<.00001:n=V((0,1,0))
             n.normalize();self.normals[i]=n
@@ -124,9 +124,9 @@ class Model:
                 ray=n*sqrt(1-d*d)+(u*cos(theta)+v*sin(theta))*d
                 hit=tree.ray_cast(p+n*.0015,ray,ao)[3]
                 if hit is not None:shade+=(1-hit/ao)
-            self.col[i]=haze(self.col[i],max(.57,1-.53*shade/passes))
-    def export(self,ao=.18,passes=9):
-        self.bake(ao,passes)
+            self.col[i]=haze(self.col[i],max(.57,1-strength*shade/passes))
+    def export(self,ao=.18,passes=9,strength=.53):
+        self.bake(ao,passes,strength)
         with (ART/(self.name+'.bytes')).open('wb') as out:
             out.write(b'BRR3')
             out.write(struct.pack('<HII',len(self.bones),len(self.verts),len(self.tris)))

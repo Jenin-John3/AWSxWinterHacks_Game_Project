@@ -11,24 +11,24 @@ namespace Brrcade
         public readonly Figure Figure;
         public readonly Transform Root;
         readonly Transform body,hips,chest,head,jaw,scarf,tuft;
-        readonly bool yak;
+        readonly bool kullu;
         readonly Limb[] hands=new Limb[2],legs=new Limb[2];
         readonly Transform[] eyes=new Transform[2],brows=new Transform[2],ears=new Transform[2];
-        readonly Vector3 bindHips;
+        readonly Vector3 bindHips,bindJaw;
         float gait,blink,flash;
         int stamp=-1;
         Vector3 visual;
         Quaternion facing;
         bool placed,landed;
         Move lastAction;
-        public string Name=>yak?"Kullu":"Mirchi";
+        public string Name=>kullu?"Kullu":"Mirchi";
         public float MoveSpeed{get;private set;}
-        public Wrestler(Transform parent,bool isYak)
+        public Wrestler(Transform parent,bool isKullu)
         {
-            yak=isYak;Figure=new Figure(Name,parent);Root=Figure.Root;
+            kullu=isKullu;Figure=new Figure(Name,parent);Root=Figure.Root;
             body=Figure["Root"];hips=Figure["Pelvis"];chest=Figure["Chest"];head=Figure["Head"];
-            jaw=Figure["Jaw"];scarf=Figure["Scarf"];tuft=Figure[yak?"Pom":"Tail"];
-            bindHips=hips.localPosition;
+            jaw=Figure["Jaw"];scarf=Figure["Scarf"];tuft=Figure["Pom"];
+            bindHips=hips.localPosition;bindJaw=jaw.localPosition;
             for(int i=0;i<2;i++){
                 var key=i==0?"L":"R";
                 hands[i]=new Limb(body,Figure["Arm"+key],Figure["Fore"+key],Figure["Glove"+key]);
@@ -82,7 +82,7 @@ namespace Brrcade
             MoveSpeed=0;placed=false;
             var s=Idle(clock);
             s.look+=Sin(clock*1.05f)*8;s.tilt+=4*Cos(clock);
-            if(yak){
+            if(kullu){
                 float pump=.28f+.18f*Sin(clock*2.6f);
                 s.r=V(.48f,1.19f+pump*.18f,.36f);
                 s.l=V(-.47f,.82f,.34f);s.turn=-8;s.roll=6;
@@ -93,7 +93,7 @@ namespace Brrcade
             Pose(s,clock);
         }
         Stance Idle(float t){
-            float pulse=Sin(t*(yak?3.4f:4.2f));
+            float pulse=Sin(t*(kullu?3.4f:4.2f));
             return new Stance{
                 l=V(-.335f,1.078f+pulse*.029f,.396f),r=V(.366f,1.016f-pulse*.023f,.342f),
                 left=V(-.227f,.16f,.133f),right=V(.23f,.16f,-.113f),
@@ -129,7 +129,7 @@ namespace Brrcade
                 float enter=1-game.ms/3200f;
                 float delay=seat*.19f;
                 float boast=Bell(.02f+delay,.3f+delay,.81f+delay,enter);
-                s.turn+=boast*(yak?35:-35);
+                s.turn+=boast*(kullu?35:-35);
                 s.crouch+=.136f*Bell(.09f+delay,.19f+delay,.29f+delay,enter);
                 s.rise+=.17f*Bell(.21f+delay,.30f+delay,.42f+delay,enter);
                 Celebrate(ref s,boast,t);
@@ -273,7 +273,7 @@ namespace Brrcade
             if(k<=0)return;
             float pump=Sin(t*7.1f)*.5f+.5f;
             s.grin+=.85f*k;s.lean-=13*k;s.flare=k;
-            if(yak){
+            if(kullu){
                 s.l=Aim(s.l,V(-.705f,1.586f+pump*.098f,.128f),k);
                 s.r=Aim(s.r,V(.705f,1.586f+pump*.098f,.128f),k);
                 s.turn+=k*Sin(t*4)*18;s.nod-=k*pump*13;
@@ -295,11 +295,12 @@ namespace Brrcade
             hips.localRotation=E(0,s.turn*.28f,0);
             chest.localRotation=E(s.lean,s.turn*.72f,s.tilt);
             head.localRotation=E(s.nod,s.look,s.roll);
-            jaw.localPosition=V(0,.12f-.021f*s.grin,.406f);
+            jaw.localPosition=bindJaw+V(0,-.006f*s.grin,0);
+            jaw.localScale=V(1+.18f*s.grin,1+.46f*s.grin,1);
             scarf.localRotation=E(16*Sin(t*4)+s.lean,13*Sin(t*3.8f),-9*Sin(t*5.3f));
-            if(yak)tuft.localRotation=E(0,22*Sin(t*5.2f),15*Cos(t*6));
+            if(kullu)tuft.localRotation=E(0,3.5f*Sin(t*5.2f),3.2f*Cos(t*6));
             else tuft.localRotation=E(8*Sin(t*4.5f),26*Sin(t*2.38f),14*Cos(t*3.7f));
-            blink=Max(s.flinch,Bell(0,.074f,.17f,Repeat(t+(yak?1.1f:2.3f),yak?4.34f:3.42f)));
+            blink=Max(s.flinch,Bell(0,.074f,.17f,Repeat(t+(kullu?1.1f:2.3f),kullu?4.34f:3.42f)));
             for(int i=0;i<2;i++){
                 float k=i==0?-1:1;
                 eyes[i].localScale=V(1,Max(.08f,1-blink),1);
