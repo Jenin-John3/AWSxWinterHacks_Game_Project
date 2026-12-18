@@ -32,10 +32,20 @@ test('katana is quickest, scythe has the longest commitment, spear loses power i
   const sweep=strike(2,2),thrust=strike(3,2);
   assert.ok(sweep.duration>thrust.duration && sweep.duration>strike(1,2).duration);
   assert.ok(sweep.cost>thrust.cost && sweep.cost>strike(1,2).cost);
-  const outside=strike(3,2,9);
-  assert.ok(outside.distance>2 && outside.damage>thrust.damage);
-  assert.equal(strike(1,2,9).damage,0);
-  assert.ok(strike(2,2,11).damage>0);
+  // Pick starting distances from the measured positions. Changing the
+  // footwork must not silently turn a reach test into a close-range test.
+  function between(gear,min,max){
+    for(let steps=1;steps<=20;steps++){
+      const sample=strike(gear,2,steps);
+      if(sample.distance>min && sample.distance<max)return sample;
+    }
+    assert.fail('Could not set up a strike between '+min+' and '+max);
+  }
+  const outside=between(3,2.17,2.32);
+  assert.ok(outside.damage>thrust.damage);
+  assert.equal(between(1,2.17,2.32).damage,0);
+  assert.equal(between(2,2.17,2.32).damage,0);
+  assert.ok(between(2,1.87,2).damage>0);
   assert.equal(strike(2,2,0).damage,0);
 });
 test('blocking and close grapples work against every weapon',()=>{

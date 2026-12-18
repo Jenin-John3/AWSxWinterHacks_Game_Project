@@ -12,7 +12,7 @@ constexpr int Hz=60, Bell=75*Hz, Overtime=10*Hz;
 constexpr float Radius=3.0f, Spacing=1.01f, Dt=1.0f/Hz;
 enum Move { Free, Punch, Kick, Grab, Slam, Hold, Held, Launch, Thrown,
             Hit, Down, Rise, Guard, Block, Break, Finish, Finished, Win, Lose, Draw };
-enum Event { None, Connect, Boot, Catch, Crash, Tumble, Escape, Parry, Miss, Knockout };
+enum Event { None, Connect, Boot, Catch, Crash, Tumble, Escape, Parry, Miss, Knockout, Burst, Counter };
 enum Gear { Fists, Katana, Scythe, Spear };
 // A style replaces only strikes 1 and 2. Wrestling, guard and the escape
 // window have identical rules for all three. Distances are local mat units.
@@ -43,7 +43,11 @@ struct Fighter {
     float health,energy;
     int gear,state,age,length,combo,comboExpiry,queued,ttl,chain,hits,damage,streak;
     int event,serial,impact,immune,regenDelay,guardDelay,lastMove,repeat,aiNext,aiDecision;
-    bool warm,ice;
+    bool warm,ice,pressed;
+    // A second deliberate flick can close space. No invulnerability or hit
+    // authority is added. The server derives the gesture from normal controls.
+    Vector flick;
+    int flickUntil,rushUntil,rushReady,riposteUntil;
     void act(int m,int ticks){
         state=m; age=0; length=ticks;
         if(m!=Free && m!=Guard){queued=0;ttl=0;}
@@ -140,25 +144,44 @@ static void endMove(Fighter& p){
     default: p.act(Free,0);break;
     }
 }
+static void footwork(Fighter& p,Vector dir){
+    const float amount=dir.size();
+    if(amount<.23f)p.pressed=false;
+    if(amount>.79f && !p.pressed){
+        p.pressed=true;
+        const Vector axis=dir.unit();
+        if(p.flickUntil>=tick && p.flick.dot(axis)>.76f && tick>=p.rushReady && p.energy>=12){
+            p.flickUntil=0;p.rushUntil=tick+8;p.rushReady=tick+70;
+            p.flick=axis;p.spend(12);p.sound(Burst);
+        }else if(tick>=p.rushReady){p.flickUntil=tick+18;p.flick=axis;}
+    }
+    const bool burst=tick<p.rushUntil;
+    const bool back=!burst && dir.dot(p.face)<-.46f && !p.guardDelay && p.energy>2;
+    if(back && p.state!=Guard)p.act(Guard,0);
+    if(!back && p.state==Guard)p.act(Free,0);
+    const bool run=!back && amount>.82f && p.energy>5;
+    const float speed=back?2.36f:run?4.28f:3.10f;
+    const float gain=p.ice?(amount<.08f?.147f:.111f):(amount<.08f?.58f:.46f);
+    if(burst)p.vel=p.flick*(p.ice?6.0f:6.65f);
+    else p.vel=p.vel+(dir*speed-p.vel)*gain;
+    if(run && !burst)p.energy-=2.8f*Dt;
+}
 static void move(Fighter& p,Input in){
+    if(p.chain==5 && tick>p.riposteUntil)p.chain=0;
+    if(!p.mobile()){p.flickUntil=p.rushUntil=0;p.pressed=in.dir.size()>.23f;}
     if(p.comboExpiry>0 && --p.comboExpiry==0){p.combo=0;p.chain=0;p.repeat=0;}
     if(p.immune>0)--p.immune;
     if(p.regenDelay>0)--p.regenDelay;
     if(p.guardDelay>0)--p.guardDelay;
     if(p.ttl>0 && --p.ttl==0)p.queued=0;
     if(in.button>=1 && in.button<=4 && (p.mobile() ||
-        (p.state>=Punch && p.state<=Slam && p.length-p.age<=8))){
-        p.queued=in.button;p.ttl=10;
+        (p.state>=Punch && p.state<=Slam && p.length-p.age<=11) ||
+        (p.state==Block && p.chain==5))){
+        p.queued=in.button;p.ttl=13;
     }
     if(p.mobile()){
         Vector dir=in.dir.limit(1);
-        const bool back=dir.dot(p.face)<-.46f && !p.guardDelay && p.energy>2;
-        if(back && p.state!=Guard)p.act(Guard,0);
-        if(!back && p.state==Guard)p.act(Free,0);
-        const bool run=!back && dir.size()>.86f && p.energy>5;
-        float speed=back?1.74f:run?3.42f:2.52f;
-        p.vel=p.vel+(dir*speed-p.vel)*(p.ice?.052f:.31f);
-        if(run)p.energy-=2.8f*Dt;
+        footwork(p,dir);
         int m=p.queued;
         if(m){
             const int cost=m<=Kick?strikes[p.gear][m-1].energy:m==Grab?14:28;
@@ -168,8 +191,10 @@ static void move(Fighter& p,Input in){
                 p.repeat=p.lastMove==m?p.repeat+1:1;
                 p.lastMove=m;p.comboExpiry=68;
                 p.spend(price);
+                const bool counter=m==Punch && p.chain==5 && tick<=p.riposteUntil;
+                p.chain=counter?6:0;
                 p.act(m,total);
-                p.vel=p.vel*.29f+p.face*(m==Punch?1.42f:m==Slam?1.26f:1.f);
+                p.vel=p.vel*.31f+p.face*(counter?2.63f:m==Punch?1.85f:m==Slam?1.52f:1.27f);
             }else p.queued=0;
         }
     }else if(p.state==Hold || p.state==Held || p.state==Launch || p.state==Finish){
@@ -259,7 +284,10 @@ static Contact check(int i){
     if(p.age!=(strike?strike->wind:m==Grab?12:26))return {};
     float reach=strike?strike->reach:m==Grab?1.32f:1.49f;
     float d=(target.pos-p.pos).size();
-    bool ok=target.vulnerable() && d<=reach && p.face.dot(separation(i))>(strike?strike->arc:.43f);
+    // A parried attacker is open only to the earned return strike during
+    // their stagger. Other breaks and get-up immunity stay protected.
+    const bool riposte=m==Punch && p.chain==6 && target.state==Break && !target.immune;
+    bool ok=(target.vulnerable() || riposte) && d<=reach && p.face.dot(separation(i))>(strike?strike->arc:.43f);
     if(!ok){
         p.sound(Miss);p.combo=0;p.chain=0;
         return {};
@@ -275,9 +303,14 @@ static void resolve(int i, Contact c){
         target.act(Block,perfect?6:12);
         target.vel=p.face*(perfect?.7f:1.9f);target.sound(Parry);
         p.vel=p.face*-2.0f;p.combo=0;
-        if(perfect)p.act(Break,23);
+        p.chain=0;
+        if(perfect){
+            p.act(Break,23);
+            target.riposteUntil=tick+36;target.chain=5;
+            target.comboExpiry=37;
+        }
     }else if(c.m==Grab){
-        p.act(Hold,56);target.act(Held,56);target.sound(Catch);
+        p.act(Hold,56);target.act(Held,56);target.sound(Catch);target.chain=0;
         p.face=separation(i);target.face=p.face*-1;
         p.vel={0,0};target.vel={0,0};
     }else if(c.m==Punch){
@@ -287,7 +320,9 @@ static void resolve(int i, Contact c){
         int power=p.combo==2?s.combo:s.damage;
         if(c.inside)power-=2;
         if(p.repeat>=3)power=power*3/5;
-        damage(p,target,power,s.force,s.stun,Connect);
+        const bool counter=p.chain==6;
+        if(counter){power+=3;p.chain=0;}
+        damage(p,target,power,counter?3.55f:s.force,s.stun,counter?Counter:Connect);
     }else if(c.m==Kick){
         const Strike& s=strikes[p.gear][1];
         bool chain=c.combo>=2;
