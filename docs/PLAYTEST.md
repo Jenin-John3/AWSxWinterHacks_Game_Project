@@ -1,39 +1,41 @@
-# Table test · Winter Akhada 1.1
+# Table test · Winter Akhada 1.2.0
 
 **Team Heisenet · Jenin John S and Monish R**
 
-For the first round, put the **same APK** on both phones. A third phone can join the audience. All devices need internet for a private match. Only the phones using Tabletop AR need a suitable rear camera and [ARCore support](https://developers.google.com/ar/devices). Try the 3D Arena if a phone cannot use AR.
+Install the same build on every phone. You need internet to host, join or spectate. **Practise → 3D Arena** also works offline. Try that first to get a feel for the controls. For Tabletop AR check the [exact phone model](https://developers.google.com/ar/devices), update Google Play Services for AR and read the [camera notice](PRIVACY.md). You can decline camera permission.
 
-## Set the table
+## Get two phones looking at one ring
 
-Leave a book or a mouse mat flat on a textured, evenly lit table. Pick an edge around 25–45 cm long with two clear ends. Agree out loud which physical end is **gold A** and which is **blue B**. Someone sitting opposite will see them in reverse order. Keep the book in place.
+Use a well-lit flat surface with texture, such as a desk with a patterned mat. Choose two permanent details on that surface about 30 to 50 cm apart. A fixed book edge works. Agree which end is A and which is B. Both players must mean the same **physical** end, even when facing each other. If the book moves, the virtual ring will stay where it was placed.
 
-1. On the first phone choose **Create Arena**, a fighter, then **Fists** or **Weapons**. Pick a weapon if needed. Use **Open Camera** for Tabletop AR. The camera notice and [privacy guide](PRIVACY.md) explain what stays on the phone.
-2. Tilt down and move the phone **sideways** slowly, around 20 cm. Watch for green dots. Tap the surface, or line up the centre dot and use **Place Here**. Drag the ring, pinch for size and twist to rotate.
-3. Choose **Mark Two Points**. The ring hides while you mark A and B. Tap the endpoints or aim at each one and press **Mark A** and **Mark B**. Check the preview, then **Lock Ring**.
-4. Share the seven-character code privately. Tap **Show A + B** and point out each spot. Return with **Show Ring**.
-5. The second player selects **Join Match**, enters the code and picks the same fight mode. Different weapons are fine. Either player can use **Change** before the match. Spectators choose **Spectate** and enter the same code.
-6. On each joining phone, open the camera, scan the same surface and mark **the host's A first**. The blue arc shows the distance to B. Mark the same physical B. The app cannot recognise the book or tell which end you meant.
-7. Compare the ring centre, the red side and the blue side with the host. Use **Swap A / B** if reversed. Drag slightly or twist to correct a small difference. Lock the ring. The host starts once both players are ready.
+1. **Host** — Select **Create Arena**, a fighter and either **Fists** or **Weapons**. Choose **Open Camera**. Angle down and move sideways slowly about 20 cm. Try to keep the surface in view.
+2. When a green target appears, tap the surface or use **Place Here**. Drag the ring into place. Pinch to change the 60 cm starting diameter or twist to rotate it. Choose **Mark Two Points**. While the ring is hidden, tap A and then B. You can also aim the centre dot and use the gold buttons.
+3. Check the preview. Press **Lock Ring** and hold still briefly. In the lobby, share the seven-character code privately. Tap **Show A + B** and point out both spots to your friends. Tap **Show Ring** to return.
+4. **Guest** — Choose **Join Match**, enter the code and select the same fight mode. Different weapons are fine. **Change** lets either player switch before the match. A third phone can choose **Spectate** with the same code.
+5. Scan the same surface. Mark the host's A first. The blue arc shows how far away B should be. Tap B. Check the mat centre and the two coloured sides against the host's screen. **Swap A / B** fixes reversed ends. Drag or twist to fine-tune, then **Lock Ring**. The host starts once both fighters are ready.
 
-## If placement is difficult
+### No green dots
 
-| What you see | What to try |
+If the camera tracks movement but cannot find a plane, use **Use an Edge**. Keep a horizontal edge of known length in view. Choose A4 long (29.7 cm), A4 short (21 cm), 30 cm or set a measured length. Tap **Mark Both Ends**. Hold the phone still, looking down, and tap A and B precisely. Drag the ring off the edge to the spot you want and lock it. Keep the reference in place.
+
+The joining phone can use **Match Edge** with the host's distance already filled in. Tap the same ends in order. This method estimates surface height from the length. A wrong length, steeply sloped surface or inaccurate taps will shift the result. It still needs working camera tracking.
+
+### If one view slips
+
+- Return to the last good view. Give the phone a moment to recover. Keep some stationary texture in view and avoid moving shadows, glare or covering the camera.
+- In the lobby use **Adjust**. During a fight open the menu and choose **Adjust Ring**. Drag to shift, twist to turn, or use the height buttons. **Reset** removes the correction. Tap **Done** to keep it. The correction stays on that phone. An online fight continues while you adjust.
+- For a large error, **Realign** in the lobby and repeat A and B. **Place by Hand** is approximate. Face the same direction as the host, place the centre and use **Flip Sides** if needed.
+- **Use 3D** keeps the same game accessible when tracking is unreliable. A host who chose 3D has no shared physical reference. Each person can still watch from a different angle.
+
+## A useful Samsung and OnePlus comparison
+
+| Try this | Check |
 | --- | --- |
-| White centre dot, no surface | Move across the table instead of rotating in place. Add light or try a matte, patterned surface. Keep the table edge away from glare. |
-| The correct point is hard to tap | Move closer, centre it and use the gold button while the circle is green. A grey button means the current target is unsuitable. |
-| B misses the arc by a lot | Check A and the physical edge. Go back one step to mark A again. Verify the phone detected the table rather than the floor. |
-| Cannot match the two points | Choose **Place by Hand**, face the same way as the host, tap the centre, drag and use **Flip Sides** if needed. This is a visual approximation. |
-| The ring slides before the match | Tap **Realign** and repeat on the same surface. During tracking loss return to the last good view. After prolonged loss, **Use 3D** keeps the match accessible. |
-| The host chose 3D | The host has no shared real-world location. Each phone can choose its own local ring. |
-| One copy still runs 1.0 | Update all phones to 1.1. The old rooms use different match rules. |
+| Use Samsung as host, then reverse roles. Repeat once with the measured edge. | Time to green or first lock. Which method worked on each phone? |
+| Rest each phone for 15 seconds. Then move it sideways, up, around the desk and back to the original view. | Estimate centre drift in centimetres against a stationary detail, both at rest and after moving. Check height and the two coloured sides. |
+| Compare Practise in 3D with an online match. Move, reverse, let go and punch while moving. Flick twice in one direction. | Does the stick respond immediately? Does the fighter start late, coast on dry ground or snap back online? Ice deliberately reduces grip. |
+| Guard by pulling away just before a hit. Tap **Counter** when it appears. Try a grapple and slam. | Check contact, stamina and recovery. Compare the two health bars, timer and result with the spectator. |
+| Choose different modes, switch to matching modes and start. Briefly switch apps on the guest and return within ten seconds. Vote for a rematch. | Start waits for agreement. Look for the same fighter, kit and score on return, then a fresh round. Recovery time is limited. |
+| Play a few rounds. Try **Settings → Frame rate → 30 FPS** on a warm device. | Record stutter, heat warnings and battery change. Stop if the device reports overheating. |
 
-## A useful two-minute check
-
-- **Position.** Compare the centre against a fixed detail. Move a phone left, right and up. Return to the first view. Estimate any shift in centimetres and check the colours still point to the same ends.
-- **Choices.** Try one player on Fists and the other on Weapons. The match should wait until both agree. Try katana against spear.
-- **Match.** Move and attack at the same time. Compare health, time, cheers and the winner. Have both players vote for a rematch.
-- **Recovery.** Briefly switch apps on the guest phone during play and return within ten seconds. Check that the same fighter, weapon and score return. The recovery allowance is limited.
-- **Comfort.** Try a few rounds with the lower frame-rate setting if the phone becomes warm. Stop if the device reports overheating.
-
-Share phone models, Android versions, lighting and surface, the screen where a problem occurred and what happened. Please leave out faces, private room codes, personal surroundings and raw logs. An estimate of drift and which direction it moved is more useful than a generic “AR failed”.
+Send the model numbers, Android versions, lighting, surface, elapsed time, role and approximate shift. Avoid private room codes, personal surroundings, faces and raw logs. The app does not collect this test feedback automatically.

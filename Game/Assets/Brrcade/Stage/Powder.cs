@@ -59,7 +59,20 @@ namespace Brrcade
                 gravity=-.14f,size=.16f+U()*.044f,aspect=.82f});
         }
         public void Burst(Vector3 pos,bool heavy,bool guard,bool down){
-            int n=heavy?34:14;
+            // Brief directional glints read on a small phone without flashing the whole view.
+            if(right.sqrMagnitude>.5f){
+                int rays=heavy?9:5;
+                float phase=U()*PI;
+                for(int j=0;j<rays;j++){
+                    float angle=phase+2*PI*(j+U()*.4f)/rays;
+                    Vector3 dir=right*Cos(angle)+up*Sin(angle);
+                    if(down && dir.y<-.24f)continue;
+                    Add(new Grain{pos=pos+dir*.14f,speed=dir*(heavy?6.1f:4.4f),
+                        color=guard?ice:j%2==0?milk:gold,life=heavy?.145f:.108f,
+                        size=(heavy?.205f:.13f)*(.82f+U()*.36f),kind=1,angle=angle,aspect=.118f});
+                }
+            }
+            int n=heavy?30:12;
             for(int i=0;i<n;i++){
                 float a=2*PI*(i+U())/n;
                 Vector3 dir=new Vector3(Cos(a),0,Sin(a));

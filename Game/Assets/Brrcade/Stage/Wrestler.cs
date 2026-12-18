@@ -84,7 +84,7 @@ namespace Brrcade
             s.look+=Sin(clock*1.05f)*5;s.tilt+=2*Cos(clock);
             if(kullu){
                 float pump=.28f+.18f*Sin(clock*2.6f);
-                s.r=V(.33f,1.232f+pump*.22f,.366f);
+                s.r=V(.37f,1.184f+pump*.185f,.35f);
                 s.l=V(-.37f,1.01f,.461f);s.turn=-15;s.look=12;s.roll=3;
             }else{
                 s.l=V(-.25f,1.274f+.041f*Sin(clock*3),.416f);s.r=V(.372f,1.11f,.468f);s.turn=17;s.look=-14;s.roll=-4;
