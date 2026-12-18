@@ -52,7 +52,7 @@ namespace Brrcade
                 if(!faces[i])throw new System.InvalidOperationException("Missing typeface "+fonts[i]);
             }
         }
-#if BRRCADE_QA && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+#if UNITY_EDITOR_WIN || (BRRCADE_QA && UNITY_STANDALONE_WIN)
         public void RenderInto(Camera target){
             canvas.renderMode=RenderMode.ScreenSpaceCamera;
             canvas.worldCamera=target;canvas.planeDistance=2;
@@ -62,7 +62,7 @@ namespace Brrcade
         {
             Time=t;items=letters=depth=0;Off=Clicked=false;Y=0;Opacity=1;
             if(canvas.scaleFactor!=hands.Scale)canvas.scaleFactor=hands.Scale;
-            var pos=new Vector2(hands.Area.xMin,hands.Area.yMax-Screen.height)/hands.Scale;
+            var pos=new Vector2(hands.Area.xMin,hands.Area.yMax-hands.PixelsTall)/hands.Scale;
             if(layer.anchoredPosition!=pos)layer.anchoredPosition=pos;
             var size=new Vector2(W,900);
             if(layer.sizeDelta!=size)layer.sizeDelta=size;

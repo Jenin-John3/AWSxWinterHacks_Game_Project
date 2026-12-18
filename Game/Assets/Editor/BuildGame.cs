@@ -34,8 +34,8 @@ namespace Heisenet.Editor
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Main,true)};
             PlayerSettings.companyName="Heisenet";
             PlayerSettings.productName="Brrcade";
-            PlayerSettings.bundleVersion="1.0.0";
-            PlayerSettings.Android.bundleVersionCode=1;
+            PlayerSettings.bundleVersion="1.0.1";
+            PlayerSettings.Android.bundleVersionCode=2;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,AndroidId);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone,AndroidId);
             PlayerSettings.SplashScreen.show=false;
@@ -126,25 +126,43 @@ namespace Heisenet.Editor
 
         [MenuItem("Brrcade/Build APK")]
         public static void Android(){
+            Configure();
             EditorUserBuildSettings.buildAppBundle=false;
             Build(BuildTarget.Android,"Brrcade.apk");
         }
         [MenuItem("Brrcade/Build Windows test player")]
         public static void Windows(){Build(BuildTarget.StandaloneWindows64,"Windows/Brrcade.exe");}
+        public static void Tests(){Build(BuildTarget.StandaloneWindows64,"Tests/Brrcade.exe","BRRCADE_QA");}
+        // Unity's XR Simulation input provider needs an Editor play session.
+        // Run PlayTests.Run with BRRCADE_TOUR=xr to exercise plane tracking.
         public static void AndroidProbe(){
             Configure();
             EditorUserBuildSettings.buildAppBundle=false;
-            Build(BuildTarget.Android,"Diagnostics/NativeProbe.apk",true);
+            Build(BuildTarget.Android,"Diagnostics/NativeProbe.apk","BRRCADE_DIAGNOSTIC");
         }
-        static void Build(BuildTarget target,string name,bool diagnostic=false)
+        static void Build(BuildTarget target,string name,string define=null)
         {
             var folder=Environment.GetEnvironmentVariable("BRRCADE_BUILD_DIR")??Path.GetFullPath("../Builds");
             var path=Path.Combine(folder,name);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
-                target=target,scenes=new[]{Main},locationPathName=path,options=BuildOptions.StrictMode,
-                extraScriptingDefines=diagnostic?new[]{"BRRCADE_DIAGNOSTIC"}:Array.Empty<string>()
-            });
+            // The ARCore plug-in ships only on Android. Leaving its settings
+            // in Resources on Windows produces a missing-script warning.
+            const string arSource="Assets/XR/Resources/ARCoreRuntimeSettings.asset";
+            const string arOutside="Assets/XR/Settings/ARCoreRuntimeSettings.asset";
+            static void Relocate(string from,string to){
+                string error=AssetDatabase.MoveAsset(from,to);
+                if(!string.IsNullOrEmpty(error))throw new BuildFailedException(error);
+            }
+            if(File.Exists(arOutside) && !File.Exists(arSource))Relocate(arOutside,arSource);
+            bool exclude=target!=BuildTarget.Android && File.Exists(arSource);
+            if(exclude)Relocate(arSource,arOutside);
+            BuildReport report;
+            try{
+                report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+                    target=target,scenes=new[]{Main},locationPathName=path,options=BuildOptions.StrictMode,
+                    extraScriptingDefines=define==null?Array.Empty<string>():new[]{define}
+                });
+            }finally{if(exclude)Relocate(arOutside,arSource);}
             var s=report.summary;
             if(s.result!=BuildResult.Succeeded || s.totalErrors>0)
                 throw new BuildFailedException(s.result+" with "+s.totalErrors+" errors");

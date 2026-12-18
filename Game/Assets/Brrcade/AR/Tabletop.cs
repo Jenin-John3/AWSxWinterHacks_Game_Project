@@ -34,7 +34,7 @@ namespace Brrcade
         Quaternion anchorRotation;
         int epoch;
         float hintUntil,lostAt,started;
-        bool publish,joining,canPlace;
+        bool publish,joining,canPlace,providerBusy;
         float[] received;
         string warning;
         public Camera Eye{get;private set;}
@@ -78,7 +78,11 @@ namespace Brrcade
         }
         IEnumerator Boot(int ticket)
         {
-            if(Application.platform!=RuntimePlatform.Android){
+            bool simulation=false;
+#if UNITY_EDITOR_WIN
+            simulation=(Environment.GetEnvironmentVariable("BRRCADE_TOUR")??"").StartsWith("xr",StringComparison.Ordinal);
+#endif
+            if(Application.platform!=RuntimePlatform.Android && !simulation){
                 Fail("Tabletop AR needs an Android phone with Google Play Services for AR.");
                 yield break;
             }
@@ -101,14 +105,26 @@ namespace Brrcade
             }
 #endif
             if(ticket!=epoch)yield break;
+            // Unity keeps availability in a process-wide state. Let an outstanding
+            // check finish even if someone backs out, or the next attempt may
+            // wait forever in CheckingAvailability. Only the latest request can
+            // start the camera, show the installer or change the placement UI.
+            while(providerBusy && ticket==epoch)yield return null;
+            if(ticket!=epoch)yield break;
             manager=XRGeneralSettings.Instance?.Manager;
             if(!manager){Fail("AR services are unavailable on this device.");yield break;}
-            if(!manager.isInitializationComplete)yield return manager.InitializeLoader();
-            if(ticket!=epoch)yield break;
-            if(!manager.activeLoader){Fail("An AR provider could not start. You can still use the 3D ring.");yield break;}
-            yield return ARSession.CheckAvailability();
-            if(ticket!=epoch)yield break;
-            if(ARSession.state==ARSessionState.NeedsInstall)yield return ARSession.Install();
+            providerBusy=true;
+            try{
+                if(!manager.isInitializationComplete)yield return manager.InitializeLoader();
+                if(ticket!=epoch)yield break;
+                if(!manager.activeLoader){Fail("An AR provider could not start. You can still use the 3D ring.");yield break;}
+                yield return ARSession.CheckAvailability();
+                if(ticket!=epoch)yield break;
+                if(ARSession.state==ARSessionState.NeedsInstall)yield return ARSession.Install();
+            }finally{
+                providerBusy=false;
+                if(ticket!=epoch)ReleaseProvider();
+            }
             if(ticket!=epoch)yield break;
             if(ARSession.state!=ARSessionState.Ready && ARSession.state!=ARSessionState.SessionInitializing &&
                ARSession.state!=ARSessionState.SessionTracking){
@@ -161,7 +177,7 @@ namespace Brrcade
             planes.requestedDetectionMode=PlaneDetectionMode.Horizontal;
             rays=originRoot.AddComponent<ARRaycastManager>();
             anchors=originRoot.AddComponent<ARAnchorManager>();
-            sessionRoot.SetActive(true);originRoot.SetActive(true);
+            originRoot.SetActive(true);sessionRoot.SetActive(true);
         }
         void Update()
         {
@@ -178,7 +194,7 @@ namespace Brrcade
             }
             lostAt=0;
             if(!Confirmed && Step!=Placement.Anchoring && Time.frameCount%4==0){
-                canPlace=Hit(new Vector2(Screen.width*.5f,Screen.height*.5f),out _,out _);
+                canPlace=Hit(Eye.pixelRect.center,out _,out _);
             }
         }
         bool Hit(Vector2 screen,out Vector3 pos,out ARPlane plane)
@@ -314,18 +330,23 @@ namespace Brrcade
         void Fail(string reason){
             End();Problem=reason;Step=Placement.Problem;
         }
+        void ReleaseProvider(){
+            if(!providerBusy && manager && manager.isInitializationComplete)manager.DeinitializeLoader();
+        }
         public void End()
         {
             epoch++;
-            StopAllCoroutines();
-            if(anchor && anchors && anchors.subsystem!=null && anchors.subsystem.running)anchors.TryRemoveAnchor(anchor);
+            // ARAnchor.OnDisable talks to its manager. Disable the anchor
+            // while the manager and its subsystem are still alive.
+            if(anchor && anchors && anchors.isActiveAndEnabled)anchor.gameObject.SetActive(false);
             anchor=null;surface=null;
             if(originRoot){originRoot.SetActive(false);Destroy(originRoot);}
             if(sessionRoot){sessionRoot.SetActive(false);Destroy(sessionRoot);}
-            if(manager && manager.isInitializationComplete && manager.activeLoader)manager.StopSubsystems();
+            ReleaseProvider();
             Eye=null;planes=null;rays=null;anchors=null;arSession=null;
             lostAt=0;canPlace=false;warning=null;Step=Placement.Closed;
         }
+        void OnApplicationQuit(){End();}
         void OnDestroy(){End();}
     }
 }

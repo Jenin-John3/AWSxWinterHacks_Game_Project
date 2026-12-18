@@ -199,7 +199,7 @@ namespace Brrcade
             };
             float ageOfFrame=link!=null && frame!=null && frame.Playing?Max(0,Now-link.ReceivedAt):0;
             float axis=shot==Shot.Pick?.706f:shot==Shot.Waiting?.718f:shot==Shot.Match?.686f:.702f;
-            axis=(input.Area.xMin+axis*input.Area.width)/Screen.width;
+            axis=(input.Area.xMin+axis*input.Area.width)/input.PixelsWide;
             court.Draw(shot,table,frame,First,clock,delta,elapsed,axis,spin,ageOfFrame);
             ui.Begin(clock);
             ui.Off=sheet!=Sheet.None;

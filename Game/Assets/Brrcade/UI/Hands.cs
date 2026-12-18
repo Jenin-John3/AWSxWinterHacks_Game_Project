@@ -27,6 +27,12 @@ namespace Brrcade
         public float Width{get;private set;}
         public const float Height=900;
         public Rect Area{get;private set;}
+        public int PixelsWide{get;private set;}
+        public int PixelsTall{get;private set;}
+#if UNITY_EDITOR_WIN || (BRRCADE_QA && UNITY_STANDALONE_WIN)
+        public int TestWidth,TestHeight;
+        public Rect TestSafeArea;
+#endif
         public Vector2 ToScreen(Vector2 p)=>new Vector2(Area.xMin+p.x*Scale,Area.yMax-p.y*Scale);
         Vector2 Unit(Vector2 p)=>new Vector2((p.x-Area.xMin)/Scale,(Area.yMax-p.y)/Scale);
         Vector2 Delta(Vector2 p)=>new Vector2(p.x/Scale,-p.y/Scale);
@@ -35,7 +41,13 @@ namespace Brrcade
         public void Block(){Closed=true;}
         public void Begin(){
             var safe=Screen.safeArea;
-            if(safe.width<1 || safe.height<1)safe=new Rect(0,0,Screen.width,Screen.height);
+            PixelsWide=Screen.width;PixelsTall=Screen.height;
+#if UNITY_EDITOR_WIN || (BRRCADE_QA && UNITY_STANDALONE_WIN)
+            if(TestWidth>0 && TestHeight>0){
+                PixelsWide=TestWidth;PixelsTall=TestHeight;safe=TestSafeArea;
+            }
+#endif
+            if(safe.width<1 || safe.height<1)safe=new Rect(0,0,PixelsWide,PixelsTall);
             Scale=Mathf.Max(.01f,Mathf.Min(safe.width/1500f,safe.height/Height));
             Width=Mathf.Clamp(safe.width/Scale,1500,2220);
             Area=new Rect(safe.center.x-Scale*Width*.5f,safe.center.y-Scale*Height*.5f,Scale*Width,Scale*Height);
