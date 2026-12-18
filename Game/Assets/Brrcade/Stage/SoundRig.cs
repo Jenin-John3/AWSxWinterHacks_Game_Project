@@ -12,6 +12,9 @@ namespace Brrcade
         int next;
         float duck;
         public bool Music,Effects,Haptics;
+#if UNITY_EDITOR_WIN || (BRRCADE_QA && UNITY_STANDALONE_WIN)
+        public static event Action<Cue,float,float> Heard;
+#endif
 #if UNITY_ANDROID && !UNITY_EDITOR
         AndroidJavaObject activity;
         float lastBuzz;
@@ -60,6 +63,9 @@ namespace Brrcade
             };
             voice.pitch=(item==Cue.Punch || item==Cue.Slam || item==Cue.Kick)?1+.024f*((next%5)-2):1;
             voice.Play();
+#if UNITY_EDITOR_WIN || (BRRCADE_QA && UNITY_STANDALONE_WIN)
+            Heard?.Invoke(item,voice.volume,voice.pitch);
+#endif
         }
         public void Rumble(int intensity){
 #if UNITY_ANDROID && !UNITY_EDITOR

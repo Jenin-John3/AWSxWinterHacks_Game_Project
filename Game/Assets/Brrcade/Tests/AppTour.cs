@@ -71,12 +71,16 @@ namespace Brrcade
         }
         void ProbeLog(string message,string details,LogType type){
             if(type==LogType.Exception || type==LogType.Error || type==LogType.Assert){
-                File.AppendAllText(Path.Combine(directory,"failure.log"),message+"\n"+details+"\n");
+                // Build tooling can put the process environment in a log
+                // message. Store only the short headline, never the whole dump.
+                var brief=message.Split('\n')[0];
+                File.AppendAllText(Path.Combine(directory,"failure.log"),brief+"\n"+details+"\n");
                 EndTour(3);
             }
         }
         partial void ReportSetup();
         partial void VideoFrame();
+        partial void StopMovie();
         void PressAt(float x,float y){
             var p=new Vector2(x,y);
             input.Add(50,p,p,Vector2.zero,true,false);
@@ -90,13 +94,21 @@ namespace Brrcade
         void FinishTest(){
             if(testDone)return;
             testDone=true;
+            StopMovie();
             Home();
             StartCoroutine(ExitAfterTeardown());
         }
         System.Collections.IEnumerator ExitAfterTeardown(){
             yield return null;
             yield return null;
+#if UNITY_EDITOR_WIN
+            // Editors share a local Android bridge. Offset teardown so the
+            // three editors do not all request its shutdown simultaneously.
+            if(testKind.EndsWith("guest"))yield return new WaitForSecondsRealtime(3f);
+            if(testKind.EndsWith("host"))yield return new WaitForSecondsRealtime(6f);
+#endif
             if(File.Exists(Path.Combine(directory,"failure.log"))){EndTour(3);yield break;}
+            Application.logMessageReceived-=ProbeLog;
             Debug.Log("PASS "+testKind+" screens="+shots+" mixedInputs="+both+" buttonTaps="+moves);
             File.WriteAllText(Path.Combine(directory,"pass.txt"),"screens="+shots+" mixedInputs="+both+" buttonTaps="+moves);
             EndTour(0);
@@ -122,17 +134,16 @@ namespace Brrcade
                 return;
             }
 #if UNITY_EDITOR_WIN
+            if(testKind.StartsWith("xrroom")){TableMatch(life);return;}
             if(testKind.StartsWith("xr")){VirtualTable(life);return;}
 #else
             if(testKind.StartsWith("xr")){Debug.LogError("Run XR Simulation in Unity Editor Play Mode.");return;}
 #endif
-            if(testKind.StartsWith("film")){DirectFilm();return;}
             if(page==Page.Splash){if(age>.68f)Snap("Brand");return;}
             if(Now<firstTap || Now-lastAction<.108f)return;
             if(testKind=="tour" || testKind=="wide" || testKind=="tablet" || testKind=="spear")LocalTour(life);
             else RoomTour(life);
         }
-        partial void DirectFilm();
         int LocalKit=>testKind=="tour"?0:testKind=="wide"?1:testKind=="tablet"?2:3;
         void Dress(float life,int desired){
             if(life<.37f)return;
@@ -248,7 +259,8 @@ namespace Brrcade
             nextAttack=Now+(defensive?.44f:.115f);lastTapTick=frame.Tick;
         }
         void RoomTour(float life){
-            bool hosting=testKind=="host",spectating=testKind=="fan";
+            bool hosting=testKind.EndsWith("host"),spectating=testKind.EndsWith("fan");
+            bool fists=testKind.StartsWith("fists");
             var file=Path.Combine(shared,"invite.txt");
             switch(page){
                 case Page.Home:
@@ -268,23 +280,33 @@ namespace Brrcade
                         PressAt(C-w*.5f+i%8*(key+13)+key*.5f,388+90*(i/8));
                     }else if(Now-lastAction>.39f){Snap("CodeEntered");PressAt(C+357,782);}
                     break;
-                case Page.Style:Dress(life,hosting?1:3);break;
+                case Page.Style:Dress(life,fists?0:hosting?1:3);break;
                 case Page.View:if(life>.46f)PressAt(C+359,550);break;
                 case Page.Lobby:
-                    if(hosting && !File.Exists(file))File.WriteAllText(file,link.Code);
+                    if(hosting && !File.Exists(file)){
+                        // Publish atomically so neither reader can observe a
+                        // partially written file or hit the writer's share lock.
+                        File.WriteAllText(file+".tmp",link.Code);
+                        File.Move(file+".tmp",file);
+                    }
                     if(life>.47f)Snap("Lobby");
-                    if(life>.62f && testStep==0){PressAt(Max(52,W*.041f)+Min(552,W*.348f)-125,596);testStep=1;}
+                    if(life>.62f && testStep==0){
+                        if(Placed)PressAt(W-624,801);
+                        else PressAt(Max(52,W*.041f)+Min(552,W*.348f)-125,596);
+                        testStep=1;
+                    }
                     if(sheet==Sheet.Policy){
                         if(life>.33f)Snap("Cedar");
-                        if(life>.93f)PressAt(C+349,708);
+                        if(life>1.65f)PressAt(C+349,708);
                         return;
                     }
                     if(hosting && testStep==1 && frame.fans>0 && frame.CanStart && life>2.64f){
-                        Snap("Paired");if(life>3.11f)PressAt(293,715);
+                        Snap("Paired");
+                        if(life>3.11f){if(Placed)PressAt(W-257,803);else PressAt(293,715);}
                     }
                     break;
                 case Page.Live:
-                    if(frame.g0!=1 || frame.g1!=3){Debug.LogError("Room kit lost");return;}
+                    if(frame.g0!=(fists?0:1) || frame.g1!=(fists?0:3)){Debug.LogError("Room kit lost");return;}
                     if(frame.round>=2){
                         if(life>.85f && frame.phase==1){Snap("Rematch");}
                         if((life>1.65f || frame.phase==2) && (spectating || both>0))FinishTest();
@@ -298,7 +320,7 @@ namespace Brrcade
                             if(life>3.4f && testStep<2){PressAt(W-64,83);testStep=2;}
                             if(sheet==Sheet.Policy){
                                 if(life>.35f)Snap("CheerAllowed");
-                                if(life>1.20f)PressAt(C+349,708);
+                                if(life>3.92f)PressAt(C+349,708);
                             }
                         }else Wrestle(!hosting);
                         if(frame.paused>0)Snap("Reconnect");
