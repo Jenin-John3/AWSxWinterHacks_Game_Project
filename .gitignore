@@ -71,3 +71,8 @@ dist/
 *.tfstate*
 *.secret
 google-services.json
+/Game/.utmp/
+/Game/Assets/XR/Temp/
+/Game/Assets/XR/Temp.meta
+/Game/Assets/XR/UserSimulationSettings/
+/Game/Assets/XR/UserSimulationSettings.meta

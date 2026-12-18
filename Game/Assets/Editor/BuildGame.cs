@@ -131,13 +131,19 @@ namespace Heisenet.Editor
         }
         [MenuItem("Brrcade/Build Windows test player")]
         public static void Windows(){Build(BuildTarget.StandaloneWindows64,"Windows/Brrcade.exe");}
-        static void Build(BuildTarget target,string name)
+        public static void AndroidProbe(){
+            Configure();
+            EditorUserBuildSettings.buildAppBundle=false;
+            Build(BuildTarget.Android,"Diagnostics/NativeProbe.apk",true);
+        }
+        static void Build(BuildTarget target,string name,bool diagnostic=false)
         {
             var folder=Environment.GetEnvironmentVariable("BRRCADE_BUILD_DIR")??Path.GetFullPath("../Builds");
             var path=Path.Combine(folder,name);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
-                target=target,scenes=new[]{Main},locationPathName=path,options=BuildOptions.StrictMode
+                target=target,scenes=new[]{Main},locationPathName=path,options=BuildOptions.StrictMode,
+                extraScriptingDefines=diagnostic?new[]{"BRRCADE_DIAGNOSTIC"}:Array.Empty<string>()
             });
             var s=report.summary;
             if(s.result!=BuildResult.Succeeded || s.totalErrors>0)
