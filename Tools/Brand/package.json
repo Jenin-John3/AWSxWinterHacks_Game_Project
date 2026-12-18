@@ -1,0 +1,11 @@
+{
+  "name": "brrcade-identity",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node identity.mjs && node village.mjs"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2"
+  }
+}
