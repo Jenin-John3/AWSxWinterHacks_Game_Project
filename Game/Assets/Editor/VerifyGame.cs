@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using Brrcade;
+using UnityEditor;
+using UnityEngine;
+
+namespace Heisenet.Editor
+{
+    public static class VerifyGame
+    {
+        static void Require(bool ok,string message){
+            if(!ok)throw new InvalidOperationException(message);
+        }
+        public static void Alignment()
+        {
+            var rng=new System.Random(27612);
+            float Next(float min,float span)=>min+(float)rng.NextDouble()*span;
+            for(int i=0;i<1500;i++){
+                Vector3 a=new Vector3(Next(-3,6),Next(-1,2),Next(-3,6));
+                Vector3 b=a+Quaternion.Euler(0,Next(-180,360),0)*Vector3.right*Next(.15f,3.8f);
+                var pose=new Pose(a+new Vector3(Next(-.8f,1.6f),0,Next(-.8f,1.6f)),Quaternion.Euler(0,Next(-180,360),0));
+                var origin=Quaternion.Euler(0,Next(-180,360),0);
+                Vector3 translation=new Vector3(Next(-4,8),Next(-1,2),Next(-4,8));
+                Vector3 Local(Vector3 pos)=>origin*pos+translation;
+                var values=TableFrame.Encode(a,b,pose,Next(.24f,3.36f));
+                Require(TableFrame.Pair(Local(a),Local(b),values[1],out _),"Matching point pair rejected");
+                var guest=TableFrame.Resolve(Local(a),Local(b),values);
+                Require((Local(pose.position)-guest.position).magnitude<.0001f,"Lost the table origin");
+                Require(Vector3.Angle(origin*pose.forward,guest.forward)<.1f,"Wrong table angle");
+                Quaternion eye=Quaternion.Euler(Next(5,85),Next(-180,360),Next(-32,64));
+                Vector2 stick=Vector2.ClampMagnitude(new Vector2(Next(-1,2),Next(-1,2)),1);
+                var hostDir=TableFrame.ToRing(stick,eye,pose.rotation);
+                var guestDir=TableFrame.ToRing(stick,origin*eye,guest.rotation);
+                Require((guestDir-hostDir).magnitude<.0001f,"Movement axes drifted");
+            }
+            Require(!TableFrame.Pair(Vector3.zero,Vector3.right*.08f,0,out _),"Short baseline");
+            Require(!TableFrame.Pair(Vector3.zero,Vector3.right,.45f,out _),"Scale discrepancy");
+            Require(!TableFrame.Pair(Vector3.zero,Vector3.one,0,out _),"Different heights");
+            Debug.Log("PASS 1500 synthetic table transforms and independent view controls");
+        }
+        public static void Native(){
+            Alignment();
+            var ring=new Practice();
+            for(int n=0;n<48;n++){
+                int seat=n%2;
+                ring.Start(seat,(uint)(n+1));
+                for(int tick=0;tick<5500 && ring.Current.phase!=3;tick++){
+                    Frame f=ring.Current;
+                    Vector3 delta=f.Side(1-seat).Position-f.Side(seat).Position;
+                    Vector3 d=delta.normalized;
+                    ring.Update(1f/60,new Vector2(d.x,d.z),delta.magnitude<1.5f && tick%25==0?1+(tick/25)%4:0);
+                    Require(f.Valid,"Frame shape");
+                    Require(delta.magnitude>=1.009f,"Collision overlap");
+                }
+                Require(ring.Current.winner!=0 && ring.Current.Tick<=5100,"A round must terminate");
+            }
+            Debug.Log("PASS 48 Unity native practice matches on both sides");
+        }
+
+        public static void Network()
+        {
+            Native();
+            var opened=Time.realtimeSinceStartup;
+            var clients=new List<MatchLink>();
+            MatchLink Open(int seat,string id){
+                var member=new MatchLink(seat,1,id,new[]{.52f,.49f,.22f,.02f,31f});
+                clients.Add(member);return member;
+            }
+            void Wait(Func<bool> until,string note,float timeout=12){
+                var start=Time.realtimeSinceStartup;
+                while(!until()){
+                    foreach(var c in clients){
+                        c.Pump();
+                        Require(c.Error==null,note+" / "+c.Error);
+                    }
+                    Require(Time.realtimeSinceStartup-start<timeout,"Timeout / "+note);
+                    Thread.Sleep(15);
+                }
+                Debug.Log("PASS Unity socket / "+note);
+            }
+            try{
+                var host=Open(0,"");
+                Wait(()=>host.Connected && host.State!=null,"host");
+                var second=Open(1,host.Code);var fan=Open(2,host.Code);
+                Wait(()=>second.Connected && fan.Connected && second.State!=null && fan.State!=null,"player and audience");
+                Require(host.HasControl && second.HasControl && !fan.HasControl,"Cedar role mismatch");
+                Require(fan.Layout[4]==31 && second.Layout[0]==.52f,"alignment mismatch");
+                second.Ready();Wait(()=>host.State.ready==3,"ready");
+                host.Start();Wait(()=>host.State.Playing && second.State.Playing && fan.State.Playing,"bell");
+                fan.Cheer();Wait(()=>host.State.cheers==1 && fan.LastAllowed,"cheer");
+                second.Focus(false);Wait(()=>host.State.paused==2,"disconnection");
+                second.Focus(true);Wait(()=>second.Connected && host.State.Playing && second.State.Playing,"resume");
+                int last=-100;
+                Wait(()=>{
+                    Frame f=host.State;
+                    if(f.Playing){
+                        var delta=f.Side(1).Position-f.Side(0).Position;
+                        Vector3 v=delta.normalized;
+                        bool attack=delta.magnitude<1.36f && f.Tick-last>63;
+                        if(attack)last=f.Tick;
+                        host.Input(new Vector2(v.x,v.z),attack?4:0);
+                        second.Input(new Vector2(-v.x,-v.z),0);
+                    }
+                    return host.State.phase==3 && second.State.phase==3 && fan.State.phase==3;
+                },"synchronized result",96);
+                Require(host.State.winner==1 && second.State.winner==1 && fan.State.winner==1,"Winner mismatch");
+                Require(!host.State.walk && host.State.Side(1).Health==0,"No knockout");
+                for(int i=0;i<64;i++)Require(host.State.a[i]==second.State.a[i] && host.State.a[i]==fan.State.a[i],"State mismatch");
+                host.Again();second.Again();
+                Wait(()=>host.State.round==2 && second.State.round==2 && fan.State.round==2,"rematch");
+                Debug.Log($"PASS Unity clients, authoritative KO, Cedar {host.Engine}, elapsed {Time.realtimeSinceStartup-opened:0.00}s");
+            }finally{
+                foreach(var c in clients)c.Dispose();
+                Thread.Sleep(250);
+            }
+        }
+    }
+}

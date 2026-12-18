@@ -1,0 +1,109 @@
+using System;
+using System.Runtime.InteropServices;
+using UnityEngine;
+
+namespace Brrcade
+{
+    public enum Move {
+        Free, Punch, Kick, Grab, Slam, Hold, Held, Launch, Thrown, Hit, Down,
+        Rise, Guard, Block, Break, Finish, Finished, Win, Lose, Draw
+    }
+    public enum Impact { None, Connect, Boot, Catch, Crash, Tumble, Escape, Parry, Miss, Knockout }
+
+    // Snapshot layout is defined by Akhada.cpp::expose(). A live client only
+    // reads these fields. Practice copies them from the same native rules.
+    public readonly struct Fighter
+    {
+        readonly float[] v;
+        readonly int at;
+        public Fighter(float[] values,int i){ v=values; at=8+24*i; }
+        public Vector3 Position=>new Vector3(v[at],0,v[at+1]);
+        public Vector3 Velocity=>new Vector3(v[at+2],0,v[at+3]);
+        public Vector3 Forward=>new Vector3(v[at+4],0,v[at+5]);
+        public float Health=>v[at+6];
+        public float Energy=>v[at+7];
+        public Move Action=>(Move)v[at+8];
+        public float Age=>v[at+9];
+        public float Duration=>v[at+10];
+        public int Combo=>(int)v[at+11];
+        public Impact Event=>(Impact)v[at+12];
+        public int Stamp=>(int)v[at+13];
+        public int Damage=>(int)v[at+14];
+        public bool Warm=>v[at+15]>0;
+        public bool Ice=>v[at+16]>0;
+        public int Hits=>(int)v[at+17];
+        public int Total=>(int)v[at+18];
+        public int Chain=>(int)v[at+19];
+        public bool Safe=>v[at+20]>0;
+        public int Streak=>(int)v[at+21];
+        public float Progress=>Mathf.Clamp01(Age/Mathf.Max(1,Duration));
+    }
+
+    [Serializable]
+    public sealed class Frame
+    {
+        public int phase,round,ms,winner,paused,grace,online,ready,again,fans,cheers,yes,no;
+        public bool walk;
+        public float[] a;
+        public Fighter Side(int i)=>new Fighter(a,i);
+        public int Tick=>(int)a[0];
+        public int Seconds=>Mathf.CeilToInt(a[2]/60f);
+        public bool Extra=>a[3]>0;
+        public Vector3 Chai=>new Vector3(a[4],0,a[5]);
+        public float Frost=>a[6];
+        public float ChaiTime=>a[7]/60;
+        public Vector3 Ice(int i)=>new Vector3(a[56+2*i],0,a[57+2*i]);
+        public bool Playing=>phase==2 && paused==0;
+        public bool Valid=>a!=null && a.Length==64 && phase>=0 && phase<=3 &&
+            winner>=0 && winner<=3 && a[60]==60 && a[62]==3;
+    }
+
+    public sealed class Practice
+    {
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        const string Lib="__Internal";
+#else
+        const string Lib="Akhada";
+#endif
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern void ak_init(uint seed);
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr ak_data();
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern void ak_step(float ax,float az,int ab,float bx,float bz,int bb,int cpu);
+        public Frame Current { get; private set; }
+        public int Seat { get; private set; }
+        float elapsed;
+        int queued;
+        IntPtr view;
+        public void Start(int seat,uint seed,int round=1)
+        {
+            Seat=seat;
+            Current=new Frame{a=new float[64],phase=1,round=round,ms=3200,ready=3,online=3};
+            elapsed=0;queued=0;
+            ak_init(seed);
+            view=ak_data();
+            Marshal.Copy(view,Current.a,0,64);
+            if(!Current.Valid)throw new InvalidOperationException("Unexpected native match format");
+        }
+        public void Update(float delta,Vector2 dir,int button)
+        {
+            Frame f=Current;
+            if(f==null || f.phase==3)return;
+            delta=Mathf.Clamp(delta,0,.15f);
+            if(f.phase==1){
+                elapsed+=delta;
+                f.ms=Mathf.Max(0,Mathf.CeilToInt((3.2f-elapsed)*1000));
+                if(f.ms==0){f.phase=2;elapsed=0;}
+                return;
+            }
+            if(button!=0)queued=button;
+            elapsed+=delta;
+            while(elapsed>=1f/60){
+                if(Seat==0)ak_step(dir.x,dir.y,queued,0,0,0,2);
+                else ak_step(0,0,0,dir.x,dir.y,queued,1);
+                queued=0;elapsed-=1f/60;
+            }
+            Marshal.Copy(view,f.a,0,64);
+            f.winner=(int)f.a[1];
+            if(f.winner!=0)f.phase=3;
+        }
+    }
+}

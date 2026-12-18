@@ -1,0 +1,227 @@
+using System;
+using System.Text;
+using System.Collections.Concurrent;
+using System.Net.WebSockets;
+using System.Threading;
+using System.Threading.Tasks;
+using UnityEngine;
+
+namespace Brrcade
+{
+    // All JSON deserialization and game state updates run on Unity's main thread.
+    // The network thread has one sender, one receiver and a bounded message queue.
+    public sealed class MatchLink : IDisposable
+    {
+        const string Endpoint="wss://brrcade-akhada.campusdrop-fft26.workers.dev/v1/play";
+        [Serializable] class Hello {
+            public string t="hello",resume;
+            public int v=1,seat,hero;
+            public float[] layout;
+        }
+        [Serializable] class InputPacket {
+            public string t="input";
+            public int q,b;
+            public float x,z;
+        }
+        [Serializable] class Message {
+#pragma warning disable CS0649
+            public string t,reason,token,code,cedar,action,rule;
+            public int hero,seat;
+            public bool allow,control;
+            public float[] layout;
+#pragma warning restore CS0649
+        }
+        sealed class Wire {
+            public readonly CancellationTokenSource stop=new CancellationTokenSource();
+            public readonly ConcurrentQueue<string> incoming=new ConcurrentQueue<string>();
+            public readonly ConcurrentQueue<string> outgoing=new ConcurrentQueue<string>();
+            public readonly SemaphoreSlim ready=new SemaphoreSlim(0);
+            public bool Closed=>stop.IsCancellationRequested;
+            public volatile bool done;
+            public void Send(string json){
+                if(Closed || done)return;
+                if(outgoing.Count>=32){Abort();return;}
+                outgoing.Enqueue(json);ready.Release();
+            }
+            public void Abort(){if(!Closed)stop.Cancel();}
+            public void Open(string code,string hello)
+            {
+                _=Task.Run(async ()=>{
+                    using var socket=new ClientWebSocket();
+                    var ct=stop.Token;
+                    try {
+                        socket.Options.KeepAliveInterval=TimeSpan.FromSeconds(8);
+                        if(code.Length>0)socket.Options.SetRequestHeader("X-Brrcade-Room",code);
+                        using(var connect=CancellationTokenSource.CreateLinkedTokenSource(ct)){
+                            connect.CancelAfter(11000);
+                            await socket.ConnectAsync(new Uri(Endpoint),connect.Token).ConfigureAwait(false);
+                        }
+                        Send(hello);
+                        var reader=Read(socket,ct);
+                        var writer=Write(socket,ct);
+                        await Task.WhenAny(reader,writer).ConfigureAwait(false);
+                        Abort();
+                        await Task.WhenAll(reader,writer).ConfigureAwait(false);
+                    } catch(Exception ex) {
+                        if(!Closed)incoming.Enqueue("!"+ex.GetType().Name);
+                    } finally {
+                        Abort();
+                        socket.Abort();
+                        done=true;
+                    }
+                });
+            }
+            async Task Read(ClientWebSocket socket,CancellationToken ct)
+            {
+                var data=new byte[8192];
+                while(!ct.IsCancellationRequested){
+                    int count=0;
+                    WebSocketReceiveResult result;
+                    do{
+                        if(count==data.Length)return;
+                        result=await socket.ReceiveAsync(new ArraySegment<byte>(data,count,data.Length-count),ct).ConfigureAwait(false);
+                        if(result.MessageType!=WebSocketMessageType.Text)return;
+                        count+=result.Count;
+                    }while(!result.EndOfMessage);
+                    if(incoming.Count>=150)return;
+                    incoming.Enqueue(Encoding.UTF8.GetString(data,0,count));
+                }
+            }
+            async Task Write(ClientWebSocket socket,CancellationToken ct)
+            {
+                while(!ct.IsCancellationRequested){
+                    await ready.WaitAsync(ct).ConfigureAwait(false);
+                    if(!outgoing.TryDequeue(out var json))continue;
+                    byte[] data=Encoding.UTF8.GetBytes(json);
+                    await socket.SendAsync(new ArraySegment<byte>(data),WebSocketMessageType.Text,true,ct).ConfigureAwait(false);
+                    if(json==Leave)return;
+                }
+            }
+        }
+        const string Leave="{\"t\":\"leave\"}";
+        public string Code{get;private set;}
+        public int Seat{get;private set;}
+        public int FirstHero{get;private set;}
+        public float[] Layout{get;private set;}
+        public string Engine{get;private set;}
+        public string ControlPolicy{get;private set;}
+        public bool HasControl{get;private set;}
+        public bool Connected{get;private set;}
+        public Frame State{get;private set;}
+        public string Error{get;private set;}
+        public string LastDecision{get;private set;}
+        public bool LastAllowed{get;private set;}
+        public float ReceivedAt{get;private set;}
+        public bool Reconnecting=>!Connected && !closed && Error==null && Engine!=null;
+        Wire wire;
+        readonly InputPacket sample=new InputPacket();
+        readonly Hello hello;
+        string credential="";
+        float pingAt,sendAt,lastPacket,started,tryAt,offlineSince;
+        int attempts;
+        bool closed,background,readied;
+        Vector2 prior;
+
+        public MatchLink(int seat,int hero,string code,float[] layout)
+        {
+            if(seat<0||seat>2)throw new ArgumentOutOfRangeException(nameof(seat));
+            Seat=seat;Code=code??"";
+            hello=new Hello{seat=seat,hero=hero,layout=layout??new[]{.52f,0,0,0,0}};
+            Open();
+        }
+        void Open(){
+            wire?.Abort();
+            started=lastPacket=Time.realtimeSinceStartup;
+            wire=new Wire();
+            hello.resume=credential;
+            wire.Open(Code,JsonUtility.ToJson(hello));
+            hello.resume="";
+            attempts++;
+        }
+        public void Ready(){readied=true;Send("ready");}
+        public void Start()=>Send("start");
+        public void Cheer()=>Send("cheer");
+        public void Again()=>Send("again");
+        void Send(string command){if(Connected)wire.Send("{\"t\":\""+command+"\"}");}
+
+        public void Input(Vector2 dir,int button){
+            if(!Connected || !HasControl || State==null || !State.Playing)return;
+            float now=Time.realtimeSinceStartup;
+            bool changed=(dir-prior).sqrMagnitude>.0006f;
+            if(button==0 && now<sendAt && !(changed && dir.sqrMagnitude<.0001f))return;
+            if(button==0 && !changed && dir.sqrMagnitude<.0001f && now<sendAt+.32f)return;
+            sample.x=Mathf.Clamp(dir.x,-1,1);sample.z=Mathf.Clamp(dir.y,-1,1);
+            sample.b=button;sample.q++;
+            wire.Send(JsonUtility.ToJson(sample));prior=dir;sendAt=now+.052f;
+        }
+        public void Focus(bool active){
+            background=!active;
+            if(background){wire?.Abort();Connected=false;offlineSince=Time.realtimeSinceStartup;}
+            else tryAt=0;
+        }
+        public void Pump(){
+            if(closed || background || Error!=null)return;
+            float now=Time.realtimeSinceStartup;
+            if(wire==null){if(now>=tryAt)Open();return;}
+            while(wire.incoming.TryDequeue(out string json)){
+                lastPacket=now;
+                if(json.StartsWith("!",StringComparison.Ordinal))continue;
+                try{
+                    var m=JsonUtility.FromJson<Message>(json);
+                    if(m==null)throw new FormatException();
+                    switch(m.t){
+                        case "welcome":
+                            if(m.seat!=Seat || m.code?.Length!=7 || m.layout?.Length!=5 || (Seat<2 && m.token?.Length!=48))
+                                throw new FormatException();
+                            Connected=true;attempts=0;offlineSince=0;
+                            Code=m.code;Engine=m.cedar;credential=m.token??"";
+                            HasControl=m.control;ControlPolicy=m.rule;FirstHero=m.hero;Layout=m.layout;
+                            pingAt=now+1.8f;
+                            break;
+                        case "s":
+                            var f=JsonUtility.FromJson<Frame>(json);
+                            if(!f.Valid)throw new FormatException();
+                            State=f;ReceivedAt=now;
+                            if(readied && f.phase==0 && (f.ready&2)==0 && Seat==1)Send("ready");
+                            break;
+                        case "rule":
+                            LastDecision=m.action+"  /  "+m.rule;LastAllowed=m.allow;
+                            break;
+                        case "error":
+                            if(m.reason=="timeout" || m.reason=="slow"){wire.Abort();break;}
+                            Fail(m.reason);return;
+                    }
+                }catch(Exception){Fail("version");return;}
+            }
+            if(Connected && now>=pingAt){Send("ping");pingAt=now+1.8f;}
+            if(now-lastPacket>(Connected?6f:12f))wire.Abort();
+            if(wire.done || wire.Closed){
+                Connected=false;wire=null;
+                if(offlineSince==0)offlineSince=now;
+                if(attempts>=4 || now-offlineSince>27f){Fail("network");return;}
+                tryAt=now+Mathf.Min(3f,.32f*(1<<attempts));
+            }
+        }
+        void Fail(string cause){
+            wire?.Abort();Connected=false;
+            Error=cause switch {
+                "expired"=>"The session expired. Create a new arena.",
+                "missing" or "host-left"=>"No arena found. Check the code with the host.",
+                "occupied"=>"Both fighters are taken. Join as a spectator.",
+                "full"=>"The stands are full. Try again in a moment.",
+                "replaced"=>"This seat reconnected on another session.",
+                "ended"=>"The host closed the arena.",
+                "rate"=>"Too many requests. Wait a minute, then retry.",
+                "invalid" or "version"=>"The server rejected this game version. Update Brrcade.",
+                _=>"Could not reach the arena. Check your internet connection."
+            };
+        }
+        public void Dispose(){
+            if(closed)return;
+            closed=true;
+            if(Connected && wire!=null){wire.Send(Leave);wire.stop.CancelAfter(800);}
+            else wire?.Abort();
+            Connected=false;credential="";
+        }
+    }
+}
