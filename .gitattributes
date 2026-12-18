@@ -18,3 +18,4 @@
 *.txt text eol=lf
 Game/Assets/Resources/Credits/*.txt whitespace=-blank-at-eol
 *.bytes binary
+docs/notices/** whitespace=-blank-at-eol,-blank-at-eof
