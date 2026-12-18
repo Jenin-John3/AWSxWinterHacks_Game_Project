@@ -40,11 +40,32 @@ namespace Brrcade
         public float Progress=>Mathf.Clamp01(Age/Mathf.Max(1,Duration));
     }
 
+    // Replicated spectator weather. Only the server picks the landing point,
+    // resolves a hit and schedules the next throw. All timings are match ticks.
+    [Serializable]
+    public sealed class Weather
+    {
+        public int at,target,hit,r0,r1,charge,hot,flight,life;
+        public float x,z,radius,size;
+        public Vector3 Spot=>new Vector3(x,0,z);
+        public int Ready(int i)=>i==0?r0:r1;
+        public bool Flying(int tick)=>at>0 && tick>=at && tick<at+flight;
+        public bool Patch(int tick)=>at>0 && tick>=at+flight && tick<at+flight+life;
+        public bool Valid=>target>=0 && target<=1 && at>=0 && hit>=0 && hit<=4 &&
+            x*x+z*z<10 && r0>=0 && r1>=0 && charge>=0 && charge<=2 && hot>=0 &&
+            flight>0 && flight<=120 && life>0 && life<=240 &&
+            radius>=.8f && radius<=1.4f && size>.5f && size<1.5f;
+    }
+
     [Serializable]
     public sealed class Frame
     {
         public int phase,round,ms,winner,paused,grace,online,ready,again,fans,cheers,yes,no;
         public bool walk;
+        public Weather snow;
+        public bool Boosted=>snow!=null && snow.hot>Tick;
+        public bool ThrowsOpen=>Playing && snow!=null && Tick<a[61]-snow.flight;
+        public bool ReadyToThrow(int i)=>ThrowsOpen && Tick>=snow.Ready(i);
         public int g0,g1;
         public int Gear(int seat)=>seat==0?g0:g1;
         public bool Agreed=>(g0==0)==(g1==0);

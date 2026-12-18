@@ -109,7 +109,7 @@ namespace Brrcade
                 if(code.Length<7 && (tap || input.Letter==ch && sheet==Sheet.None))code+=ch;
             }
             ui.Icon(Fan?"Eye":"Lock",x+27,793,48,Frost);
-            ui.Label(Fan?"Watch live and cheer.":"Codes are private. Share with friends.",x+73,792,w-559,29,Dull);
+            ui.Label(Fan?"Throw snow or cheer.":"Codes are private. Share with friends.",x+73,792,w-559,29,Dull);
             if(ui.Button(x+w-455,738,455,101,Fan?"JOIN STANDS":"JOIN MATCH",Fan?"Eye":"Play",Dye.Sun,code.Length==7,37,true)
                 || input.Enter && code.Length==7 && sheet==Sheet.None)StartRoom();
         }

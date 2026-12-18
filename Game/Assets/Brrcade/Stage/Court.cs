@@ -52,7 +52,8 @@ namespace Brrcade
         readonly Stands stands;
         readonly Powder powder;
         readonly Camera studio;
-        readonly Stamp shade,warm,hint,bounds;
+        readonly Stamp shade,warm,hint,bounds,landing;
+        int splashed=-1;
         readonly Stamp[] shadows=new Stamp[2],ice=new Stamp[2];
         readonly int[] stamps={-1,-1};
         readonly float[] breath=new float[2],trail=new float[2];
@@ -97,6 +98,8 @@ namespace Brrcade
             shade=new Stamp("Contact",mat,quad,0,2900);
             shade.Draw(Vector3.zero,5.02f,-.38f,.84f);
             warm=new Stamp("Chai break",mat,quad,2,2920);
+            landing=new Stamp("Snowball",mat,quad,4,2914);
+            landing.Show(false);
             hint=new Stamp("Next chai",mat,quad,3,2916);
             bounds=new Stamp("Placement guide",mat,quad,3,2960);
             Reset();
@@ -237,7 +240,7 @@ namespace Brrcade
         void Action(Frame f,int hero,float elapsed,float t,float dt,float packetAge)
         {
             if(round!=f.round){
-                round=f.round;cheers=f.cheers;follow=Vector3.zero;prize=false;
+                round=f.round;cheers=f.cheers;follow=Vector3.zero;prize=false;splashed=-1;
                 stamps[0]=stamps[1]=-1;
                 foreach(var actor in cast)actor.Snap();
                 powder.Clear();
@@ -270,13 +273,36 @@ namespace Brrcade
                 ice[i].Show(true);
                 ice[i].Draw(f.Ice(i),f.Frost,.008f,.98f,i*39);
             }
-            warm.Show(true);warm.Draw(f.Chai,.84f,.014f,1,-yaw);
+            var snow=f.snow;
+            bool flying=f.phase==2 && snow!=null && snow.Flying(f.Tick);
+            bool landed=f.phase==2 && snow!=null && snow.Patch(f.Tick);
+            float travel=0;
+            landing.Show(flying || landed);
+            if(flying){
+                travel=Clamp01((f.Tick-snow.at+Min(.065f,packetAge)*60)/snow.flight);
+                // The aim stays on the mat. Only the ball follows the arc.
+                landing.ink.renderQueue=2930;
+                landing.Draw(snow.Spot,snow.size,.021f,.99f);
+                landing.ink.SetFloat("_TimeLeft",Max(.01f,1-travel));
+                powder.Throw(stands.TossFrom(snow.target),snow.Spot+Vector3.up*.15f,travel);
+            }else if(landed){
+                int age=f.Tick-snow.at-snow.flight;
+                landing.ink.renderQueue=2914;
+                landing.Draw(snow.Spot,snow.size,.012f,Clamp01((snow.life-age)/19f));
+                landing.ink.SetFloat("_TimeLeft",0);
+                if(splashed!=snow.at && age<18){
+                    powder.Splat(snow.Spot,snow.hit==4);
+                    if(snow.hit==1)stands.Hit(false);else stands.Miss();
+                    splashed=snow.at;
+                }
+            }
+            warm.Show(true);warm.Draw(f.Chai,snow?.radius??.84f,.014f,1,-yaw);
             warm.ink.SetFloat("_TimeLeft",f.ChaiTime/12.5f);
             hint.Show(f.ChaiTime<3f);
             if(f.ChaiTime<3f)hint.Draw(Quaternion.Euler(0,90,0)*f.Chai,.83f,.011f,.48f+.31f*Sin(t*9));
             if(t>=nextSteam){
                 powder.Breath(f.Chai+Vector3.up*.084f,Vector3.up,true);
-                nextSteam=t+(Economy?.47f:.23f);
+                nextSteam=t+(Economy?.47f:f.Boosted?.103f:.23f);
             }
             if(f.cheers>cheers){
                 stands.Cheer();
@@ -284,7 +310,7 @@ namespace Brrcade
                 cheers=f.cheers;
             }
             bool finished=f.phase==3;
-            stands.Draw(t,dt,(f.Side(0).Position+f.Side(1).Position)*.5f,f.fans,finished,windup,Economy);
+            stands.Draw(t,dt,(f.Side(0).Position+f.Side(1).Position)*.5f,f.fans,finished,windup,Economy,flying?snow.target:-1,travel);
             if(finished && f.winner!=3 && elapsed>.48f){
                 var p=f.Side(f.winner-1);
                 float u=Clamp01((elapsed-.48f)*2.15f);
@@ -313,7 +339,7 @@ namespace Brrcade
             bool won=game && f.phase==3 && f.winner!=3 && elapsed>.48f;
             if(!won && trophy.Root.gameObject.activeSelf)trophy.Root.gameObject.SetActive(false);
             if(!game){
-                warm.Show(false);hint.Show(false);ice[0].Show(false);ice[1].Show(false);
+                warm.Show(false);hint.Show(false);landing.Show(false);ice[0].Show(false);ice[1].Show(false);
             }
             if(game){
                 Action(f,hero,elapsed,t,dt,packetAge);

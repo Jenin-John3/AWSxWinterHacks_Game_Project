@@ -289,6 +289,13 @@ def effects():
     fx("Reap",.51,[(0,impact(.69),.91),(.007,ring(t,816,[(1,.56),(2.4,.22),(4.15,.17)],.146),.67),
                    (.013,swath,.46),(.073,clap(),.19)],.78)
     fx("Point",.41,[(0,impact(.41),.92),(.003,wood,.55),(.009,ice,.52),(.043,tabla(178,True),.25)],.79)
+    # A soft compacted thump and scattered crystals have no steel or bell
+    # transient. A separate two-note chai call comes from the same scale.
+    t=axis(.48)
+    powder=noise(t,190,3250)*env(t,.0007,.061)+noise(t,3200,9610)*env(t,.008,.094)*.34
+    puff=sin(sweep(t,335,102,.032))*env(t,.001,.064)
+    fx("Splat",.54,[(0,powder,.48),(.002,puff,.92),(.027,frost(),.47)],.77,.13)
+    fx("Chai",.71,[(0,chime(tone(81),.48,.093),.61),(.114,chime(tone(86),.53,.18),.68)],.65,.25)
     demo=np.zeros((len(rendered)*2*RATE,))
     for i,(name,y) in enumerate(rendered.items()):
         mix(demo,y,i*2*RATE,1)

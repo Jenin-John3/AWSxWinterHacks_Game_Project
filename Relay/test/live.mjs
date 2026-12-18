@@ -72,7 +72,7 @@ try{
     await until(()=>f.state?.a[0]>=60,'first snowball window');
     a.send({t:'snow',target:1});f.send({t:'snow',target:0});
     await until(()=>a.rules.some(m=>m.action==='Snowball' && !m.allow) &&
-      f.rules.some(m=>m.rule==='snowball' && m.allow),'spectator-only throw');
+      f.rules.some(m=>m.rule==='crowd-throw' && m.allow),'spectator-only throw');
     await until(()=>[a,b,f].every(c=>c.state?.snow?.hit===1),'landing on stationary host');
     for(const c of [a,b,f]){
       assert.equal(c.state.a[14],100);assert.equal(c.state.snow.target,0);
@@ -84,7 +84,7 @@ try{
       await delay(1450);f.send({t:'cheer'});
       await until(()=>f.state.cheers===i,'cheer '+i);
     }
-    await until(()=>[a,b,f].every(c=>c.state?.snow?.radius===1.23),'shared hot chai');
+    await until(()=>[a,b,f].every(c=>c.state?.snow?.radius===1.12),'shared hot chai');
     log('Cedar allowed one spectator snowball. HP intact, cooldown enforced, three cheers widened chai.');
   }
   b.wire.close(1001,'test pause');

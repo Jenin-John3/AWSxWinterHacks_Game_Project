@@ -81,7 +81,7 @@ struct Crowd {
     bool covered()const {
         return at>0 && tick>=at+Flight && tick<at+Flight+Patch;
     }
-    float warmth()const{return tick<hotUntil?1.23f:.84f;}
+    float warmth()const{return tick<hotUntil?1.12f:.84f;}
 };
 static Crowd crowd;
 static float weather[13];
@@ -90,7 +90,13 @@ static void landSnow(){
     if((p.pos-crowd.spot).size()>SnowRadius)crowd.hit=2;       // stepped away
     else if(p.warm)crowd.hit=4;                              // melted by chai
     else if(!p.vulnerable() || p.state==Guard || p.state==Block || p.state==Hit)crowd.hit=3;
-    else {p.spend(8);crowd.hit=1;}                          // stamina only
+    else {
+        // A lighter recovery cost than a strike. Never shorten an existing
+        // attack's own recovery or penalise the defender twice.
+        p.energy=clamp(p.energy-6,0,100);
+        if(p.regenDelay<8)p.regenDelay=8;
+        crowd.hit=1;
+    }
 }
 static unsigned rnd(unsigned n){
     randomState^=randomState<<13; randomState^=randomState>>17; randomState^=randomState<<5;

@@ -38,10 +38,11 @@ namespace Brrcade
                 f.root.localPosition=f.seat;f.root.localRotation=f.face;
             }
         }
+        public Vector3 TossFrom(int target)=>spectators[4+target].seat+Vector3.up*.67f;
         public void Hit(bool big){shock=big?1f:.44f;}
         public void Cheer(){ovation=1;}
         public void Miss(){boo=.83f;}
-        public void Draw(float time,float dt,Vector3 focus,int guests,bool finish,bool windup,bool economy)
+        public void Draw(float time,float dt,Vector3 focus,int guests,bool finish,bool windup,bool economy,int thrower=-1,float flight=0)
         {
             float excite=Max(ovation,finish?.84f:0);
             shock=Max(0,shock-1.85f*dt);ovation=Max(0,ovation-.88f*dt);boo=Max(0,boo-1.72f*dt);
@@ -70,6 +71,11 @@ namespace Brrcade
                 f.eyes.localScale=new Vector3(1,Repeat(time+f.delay,3.91f+i*.06f)<.09f || nervous>.5f?.091f:1,1);
                 float clap=Abs(Sin(t*2.4f));
                 float hands=cheer*(77+wave*23)+nervous*86+bump*72+8*wave;
+                if(thrower>=0 && i==4+thrower){
+                    float followThrough=1-SmoothStep(0,1,Clamp01(flight*2.75f));
+                    hands=Lerp(hands,137,followThrough);
+                    f.body.localRotation*=Quaternion.Euler(followThrough*24,0,0);
+                }
                 float inside=clap*28*(1-cheer);
                 f.left.localRotation=Quaternion.Euler(-hands,inside,-hands*.52f);
                 f.right.localRotation=Quaternion.Euler(-hands,-inside,hands*.52f+(f.flag?31*wave:0));

@@ -115,16 +115,47 @@ namespace Brrcade
                 ui.Mid(caption,pos.x,pos.y+d*.213f,(int)(d*.163f),ink,Face.Title,d*.9f);
             }
         }
+        // Keep these controls below the spectator orbit gesture. Name each
+        // target explicitly because a spectator can look from either side.
+        const float ThrowWidth=278,ThrowGap=18;
+        float SnowX(int side)=>W-388-(2-side)*(ThrowWidth+ThrowGap);
+        float throwAgain;
+        void ThrowButton(int side){
+            float x=SnowX(side);
+            bool ready=frame.ReadyToThrow(side) && link.Connected && Now>=throwAgain;
+            int wait=Max(0,CeilToInt((frame.snow.Ready(side)-frame.Tick)/60f));
+            bool pressed=ui.Press(x,739,ThrowWidth,108,out bool down,ready,2);
+            float y=739+(down?5:0);
+            Color team=ColorOf(side);
+            ui.Box(x-4,737,ThrowWidth+8,121,Alpha(Deep,.95f),25,6);
+            ui.Fade(x,y,ThrowWidth,108,ready?Card:Dark,Night,23,6);
+            ui.Box(x,y,ThrowWidth,108,ready?Frost:Line,23,6,3);
+            ui.Icon("Frost",x+47,y+52,55,ready?White:Line);
+            string label=!frame.ThrowsOpen?"CLOSED":wait>0?"SNOW  "+numbers[Min(99,wait)]+"s":"SNOWBALL";
+            ui.Label(label,x+87,y+31,182,23,ready?Frost:Dull,Face.Sport);
+            ui.Label(NameOf(side),x+85,y+72,181,40,ready?team:Alpha(team,.74f),Face.Title);
+            if(pressed){link.Snowball(side);throwAgain=Now+.55f;}
+        }
         void Ringside(){
-            float x=53;
-            ui.Box(x,754,435,95,Alpha(Night,.94f),27);
-            ui.Icon("Eye",x+55,802,52,Sky);
-            ui.Label("SPECTATING",x+111,783,315,26,Paper,Face.Sport);
-            ui.Label(frame.fans+" watching   /   "+frame.cheers+" cheers",x+111,821,312,23,Frost,Face.Bold);
+            float x=48;
+            ui.Box(x,752,407,98,Alpha(Night,.94f),26);
+            ui.Icon("Eye",x+51,801,50,Sky);
+            ui.Label("SPECTATING",x+98,781,304,27,Paper,Face.Sport);
+            ui.Label(frame.fans+" watching   /   "+frame.cheers+" cheers",x+98,821,300,23,Frost,Face.Bold);
+            if(frame.snow!=null){ThrowButton(0);ThrowButton(1);}
             bool ok=frame.Playing && link.Connected && Now-cheerTime>=1.33f;
-            if(ui.Button(W-396,741,349,101,"CHEER","Cheer",Dye.Sun,ok,39)){
-                link.Cheer();cheerTime=Now;
-            }
+            float a=W-382;
+            bool tapped=ui.Press(a,739,333,108,out bool held,ok,2);
+            float y=739+(held?5:0);
+            ui.Box(a-4,737,341,121,Deep,25,6);
+            ui.Fade(a,y,333,108,ok?Sun:Card,ok?Gold:Dark,23,6);
+            var c=ok?Night:Frost;
+            ui.Icon(frame.Boosted?"Flame":"Cheer",a+53,y+54,58,c);
+            ui.Label("CHEER",a+106,y+35,220,38,c,Face.Title);
+            var note=frame.Boosted?"HOT CHAI  "+CeilToInt((frame.snow.hot-frame.Tick)/60f)+"s":
+                frame.snow==null || frame.Extra?"RINGSIDE":"CHAI  "+frame.snow.charge+" / 3";
+            ui.Label(note,a+106,y+78,219,22,c,Face.Sport);
+            if(tapped){link.Cheer();cheerTime=Now;}
         }
     }
 }

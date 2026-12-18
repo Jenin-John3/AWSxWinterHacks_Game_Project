@@ -23,8 +23,8 @@ namespace Brrcade
 #if UNITY_EDITOR_WIN
             width=1600;height=900;
 #endif
-            if(testKind=="wide"){width=2340;height=1080;input.TestSafeArea=new Rect(87,14,2222,1052);}
-            if(testKind=="tablet"){width=1200;height=900;input.TestSafeArea=new Rect(8,28,1184,864);}
+            if(testKind=="wide" || testKind=="widefan"){width=2340;height=1080;input.TestSafeArea=new Rect(87,14,2222,1052);}
+            if(testKind=="tablet" || testKind=="tabletfan"){width=1200;height=900;input.TestSafeArea=new Rect(8,28,1184,864);}
             input.TestWidth=width;input.TestHeight=height;input.Begin();
             monitor=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32);
             monitor.antiAliasing=2;monitor.Create();
@@ -301,6 +301,40 @@ namespace Brrcade
                 input.Add(2,hit,hit,Vector2.zero,true,false);lastTapTick=tick;
             }
         }
+        bool sentThrow,sawSplat,sawChai,secondThrow;
+        void CrowdTour(float life){
+            var snow=frame.snow;
+            if(snow==null){Debug.LogError("Missing audience state");return;}
+            int t=frame.Tick;
+            if(snow.Flying(t) && t-snow.at>=18)Snap("Snowball");
+            if(snow.Patch(t) && t-snow.at-snow.flight<=43){
+                sawSplat=true;Snap("Landed");
+            }
+            if(frame.Boosted){
+                sawChai=true;Snap("HotChai");
+            }
+            if(!Fan)return;
+            if(sheet==Sheet.Policy){
+                if(life>.36f)Snap("SnowAllowed");
+                if(life>4.4f)PressAt(C+349,708);
+                return;
+            }
+            if(!sentThrow && t>87 && frame.ReadyToThrow(0)){
+                sentThrow=true;PressAt(SnowX(0)+ThrowWidth*.5f,793);return;
+            }
+            if(t>235 && testStep<2){
+                if(!link.LastAllowed || link.LastDecision!="Snowball  /  crowd-throw" || !sawSplat){
+                    Debug.LogError("Snowball action or impact missing");return;
+                }
+                PressAt(W-64,83);testStep=2;return;
+            }
+            if(testStep>=2 && !sawChai && Now-cheerTime>=1.51f){
+                PressAt(W-213,791);return;
+            }
+            if(t>970 && !secondThrow && frame.ReadyToThrow(1)){
+                secondThrow=true;PressAt(SnowX(1)+ThrowWidth*.5f,793);
+            }
+        }
         void RoomTour(float life){
             bool hosting=testKind.EndsWith("host"),spectating=testKind.EndsWith("fan");
             bool fists=testKind.StartsWith("fists");
@@ -365,20 +399,18 @@ namespace Brrcade
                     if(frame.phase==1 && life>1.36f)Snap("Intro");
                     if(frame.phase==2){
                         if(life>.63f)Snap("Live");
-                        if(spectating){
-                            if(life>.62f && life<2.7f && Now-cheerTime>=1.44f)PressAt(W-213,791);
-                            if(life>3.4f && testStep<2){PressAt(W-64,83);testStep=2;}
-                            if(sheet==Sheet.Policy){
-                                if(life>.35f)Snap("CheerAllowed");
-                                if(life>3.92f)PressAt(C+349,708);
-                            }
+                        CrowdTour(life);
+                        // Allow a clear first throw at a stationary target,
+                        // then use normal movement, throws and attacks.
+                        if(frame.Tick>198){
+                            if(testKind.StartsWith("fistswinter"))WinterTour(hosting,spectating);
+                            else if(!spectating)Wrestle(!hosting);
                         }
-                        if(testKind.StartsWith("fistswinter"))WinterTour(hosting,spectating);
-                        else if(!spectating)Wrestle(!hosting);
                         if(frame.paused>0)Snap("Reconnect");
                         if(frame.Tick>540)Snap("Fight");
                     }
                     if(Result && elapsed>2f){
+                        if(!sawSplat || !sawChai){Debug.LogError("Missing match weather");return;}
                         Snap("Final");
                         if(!spectating && !voted && elapsed>2.65f){voted=true;PressAt(310,645);}
                     }

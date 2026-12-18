@@ -21,7 +21,7 @@ test('a spectator hits only the named corner after the warning and never scores 
     assert.equal(r.state[15+24*i],100);
     advance(r,1);
     assert.equal(r.snowState().hit,1);
-    assert.equal(r.state[15+24*i],92);
+    assert.equal(r.state[15+24*i],94);
     assert.equal(r.state[15+24*(1-i)],100);
     assert.equal(r.state[24+24*i],1);
     for(const n of [0,1]){
@@ -68,7 +68,7 @@ test('three cheers widen the same chai zone for four seconds and warmth override
   const heated=r.snowState();
   assert.equal(heated.charge,0);
   assert.equal(heated.hot,360);
-  assert.equal(heated.radius,1.23);
+  assert.equal(heated.radius,1.12);
   advance(r,54);
   assert.equal(r.snowState().hit,4);
   assert.equal(r.state[23],1);

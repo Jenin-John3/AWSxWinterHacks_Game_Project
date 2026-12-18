@@ -62,6 +62,28 @@ Shader "Brrcade/Mat"
                     col=lerp(col,half3(1,.77,.19),saturate(gauge+ridge(d-.77,.004)*.54));
                     return half4(lerp(col,half3(1,.96,.62),icon),(.71+.26*max(icon,ring))*(1-smoothstep(.934,.997,d))*_Life);
                 }
+                if(_Kind>3.5){
+                    float angle=atan2(p.x,p.y+.001);
+                    if(_TimeLeft>0){
+                        // Gold shrinking landing circle, with an outer rim at
+                        // the true hit radius, independent of phone pose.
+                        float arrow=step(.68,cos(angle*8))*ridge(d-.84,.067);
+                        float area=1-smoothstep(.93,1.0,d);
+                        float ring=ridge(d-.93,.045)+ridge(d-.87*_TimeLeft,.043);
+                        half3 col=lerp(half3(.98,.112,.008),half3(1,.86,.23),saturate(ring));
+                        return half4(lerp(col,half3(1,1,1),arrow),saturate(.32*area+ring+arrow)*_Life);
+                    }
+                    // A snow-covered patch has a scalloped rim and a white
+                    // crystal. Leave the warm chai circle readable above it.
+                    float r=d+.036*cos(angle*12);
+                    float2 q=abs(p);
+                    q=abs(q-2*min(0.0,dot(q,float2(-.866,.5)))*float2(-.866,.5));
+                    float branch=ridge(q.y-q.x-.36,.024)*step(q.x,.17);
+                    float flake=max(ridge(q.x,.032),branch)*(1-smoothstep(.60,.71,d));
+                    half3 c=lerp(half3(.008,.34,.71),half3(.52,.94,1),smoothstep(.3,.96,r));
+                    return half4(lerp(c,half3(1,1,1),saturate(flake+ridge(r-.886,.065))),
+                        (1-smoothstep(.935,.99,r))*.91*_Life);
+                }
                 float arc=ridge(d-.957,.016)+.46*ridge(d-.881,.004);
                 float angle=atan2(p.x,p.y+.001);
                 float ticks=step(.35,cos(angle*32))*ridge(d-.928,.013);

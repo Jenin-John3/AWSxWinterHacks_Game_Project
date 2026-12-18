@@ -92,9 +92,9 @@ namespace Brrcade
                     HelpRow(x,597,w,"Slam","FINISH WITH A SLAM","With 20 stamina in a hold, slam a rival at 30 health or less.",Red);
                     break;
                 case 2:
-                    HelpRow(x,281,w,"Flame","STOP FOR CHAI","The orange cup restores stamina. Its ring counts down.",Gold);
-                    HelpRow(x,439,w,"Frost","WATCH THE ICE","Blue patches reduce grip. They spread in the final 15 seconds.",Sky);
-                    HelpRow(x,597,w,"Cheer","BRING THE CROWD","Spectators can change their angle and send a cheer.",Mint);
+                    HelpRow(x,281,w,"Flame","WARM UP","Chai restores stamina. Three cheers widen it for four seconds.",Gold);
+                    HelpRow(x,439,w,"Frost","WATCH THE ICE","Blue patches reduce grip. Ice spreads in the last 15 seconds.",Sky);
+                    HelpRow(x,597,w,"Cheer","THROW SNOW","Fans tap a name. Move, guard or reach chai to save stamina.",Mint);
                     break;
                 case 3:
                     HelpRow(x,281,w,"Camera","SET A SAFE STAGE","Scan a clear, well-lit surface. Tap, drag, pinch and twist.",Gold);
@@ -125,7 +125,7 @@ namespace Brrcade
             ui.Label("Brrcade  /  Winter Akhada   •   Winter Hacks 2026   •   v"+Application.version,x,292,w,27,Dull,Face.Copy);
             ui.Label("PRIVACY",x,378,w,33,Sky,Face.Sport);
             ui.Label("No account. Your camera stays local. AR uses Google Play Services for AR.",x,431,w,26,Paper,Face.Copy);
-            ui.Label("Online play sends controls, room access and ring geometry to our relay.",x,477,w,26,Paper,Face.Copy);
+            ui.Label("We send the room code, controls, cheers, throws and layout to the server.",x,477,w,26,Paper,Face.Copy);
             ui.Label("It processes your IP. Match data is temporary. Keep room codes private.",x,523,w,26,Paper,Face.Copy);
             ui.Label("MADE WITH",x,605,w,31,Sky,Face.Sport);
             ui.Label("Unity, Blender, AWS open-source Cedar and OpenAI Codex assistance.",x,652,w,26,Paper,Face.Copy);

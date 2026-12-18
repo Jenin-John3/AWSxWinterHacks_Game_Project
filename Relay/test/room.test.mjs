@@ -256,12 +256,12 @@ test('Cedar limits Snowball to active spectators with a server-ready target',()=
     assert.equal(r.ring.snowState().at,0);
   }
   tell(fan,offer);
-  assert.deepEqual(fan.last('rule'),{t:'rule',action:'Snowball',allow:true,rule:'snowball'});
+  assert.deepEqual(fan.last('rule'),{t:'rule',action:'Snowball',allow:true,rule:'crowd-throw'});
   tell(second,{t:'snow',target:1});
   assert.equal(second.last('rule').allow,false);
   advance(950);
   for(const s of [a,b,fan,second])assert.equal(s.last('s').snow.hit,1);
-  assert.equal(a.last('s').a[15],92);
+  assert.equal(a.last('s').a[15],94);
   tell(fan,{t:'leave'});
   const newFan=add(2);
   tell(newFan,offer);assert.equal(newFan.last('rule').allow,false);
@@ -277,7 +277,7 @@ test('weather and a flying ball pause with a missing fighter, resume in sync and
     if(i!==2)advance(1350);
   }
   assert.equal(r.cheers,3);
-  assert.equal(r.ring.snowState().radius,1.23);
+  assert.equal(r.ring.snowState().radius,1.12);
   tell(fan,{t:'snow',target:1});
   advance(300);
   const frozen=r.ring.snowState();

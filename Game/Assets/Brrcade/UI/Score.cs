@@ -9,7 +9,7 @@ namespace Brrcade
         readonly int[] heard={-1,-1};
         readonly float[] ghost={100,100},fadeUntil=new float[2];
         readonly string[] verdict=new string[2];
-        int lastCheer=-1,toll,prevSec;
+        int lastCheer=-1,toll,prevSec,lastThrow,heardSnow,lastHeat;
         bool tipped,sawCombo;
         float spentGlow;
         static string[] Numeric(){
@@ -17,6 +17,7 @@ namespace Brrcade
         }
         static readonly string[] numbers=Numeric();
         void ResetBattle(){
+            lastThrow=heardSnow=lastHeat=0;throwAgain=cheerTime=-3;
             lastCheer=-1;toll=4;prevSec=76;spentGlow=0;tipped=false;sawCombo=false;
             for(int i=0;i<2;i++){heard[i]=-1;fadeUntil[i]=0;ghost[i]=100;}
         }
@@ -32,6 +33,23 @@ namespace Brrcade
             }
             if(lastCheer>=0 && frame.cheers>lastCheer)sound.Play(Cue.Crowd);
             lastCheer=frame.cheers;
+            var snow=frame.snow;
+            if(snow!=null && frame.Playing){
+                if(snow.at!=lastThrow && snow.Flying(frame.Tick)){
+                    sound.Play(Cue.Swish);
+                    lastThrow=snow.at;
+                }
+                if(snow.hit>0 && snow.at!=heardSnow && snow.Patch(frame.Tick)){
+                    if(frame.Tick-snow.at-snow.flight<18){
+                        sound.Play(Cue.Splat);
+                        if(snow.hit==1 && Seat==snow.target)sound.Rumble(1);
+                    }
+                    heardSnow=snow.at;
+                }
+                if(frame.Boosted && snow.hot!=lastHeat){
+                    lastHeat=snow.hot;sound.Play(Cue.Chai);
+                }
+            }
             for(int i=0;i<2;i++){
                 Fighter p=frame.Side(i);
                 if(heard[i]<0){heard[i]=p.Stamp;ghost[i]=p.Health;}
@@ -145,6 +163,29 @@ namespace Brrcade
             ui.Box(C-w*.5f,770,w,70,Alpha(Night,.94f),21,4);
             ui.Mid(advice,C,802,29,Sun,Face.Sport,w);
         }
+        void WinterNotice(){
+            var snow=frame.snow;
+            if(snow==null || !frame.Playing)return;
+            bool aiming=snow.Flying(frame.Tick);
+            bool landed=snow.Patch(frame.Tick) && frame.Tick-snow.at-snow.flight<56;
+            bool chai=frame.Boosted && snow.hot-frame.Tick>135;
+            if(!aiming && !landed && !chai)return;
+            string who=NameOf(snow.target);
+            string text;
+            if(aiming)text=Seat==snow.target?"SNOW!  MOVE OR GUARD":"SNOWBALL ON "+who;
+            else if(landed)text=snow.hit switch{
+                1=>who+" LOST STAMINA",2=>who+" DODGED",
+                4=>"CHAI MELTED THE SNOW",_=>who+" IS SAFE"
+            };
+            else text="3 CHEERS!  WIDER CHAI";
+            bool hot=!aiming && (!landed || snow.hit==4);
+            var accent=hot?Gold:aiming && snow.target==Seat?Sun:Frost;
+            // Reserve the space above the fighters for the ball and hit labels.
+            float y=Fan?679:694;
+            ui.Box(C-237,y-30,474,61,Alpha(Night,.94f),19,4);
+            ui.Icon(hot?"Flame":"Frost",C-197,y,40,accent);
+            ui.Mid(text,C+21,y,29,accent,Face.Sport,393);
+        }
         void Match(){
             if(frame==null)return;
             if(!Result){
@@ -163,6 +204,7 @@ namespace Brrcade
                 }else if(frame.phase==2){
                     Popup(0);Popup(1);
                     if(Fan)Ringside();else {Pad();Coach();}
+                    WinterNotice();
                 }
             }else Results();
             if(Placed && !table.Tracking && !Result)TrackingLost();

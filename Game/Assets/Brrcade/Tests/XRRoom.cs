@@ -76,6 +76,8 @@ namespace Brrcade
                 sampled=frame.Tick;
                 var a=frame.Side(0);var b=frame.Side(1);
                 string row=System.FormattableString.Invariant($"{frame.round}\t{sampled}\t{a.Health:R}\t{b.Health:R}\t{a.Position.x:R}\t{a.Position.z:R}\t{b.Position.x:R}\t{b.Position.z:R}\t{(int)a.Action}\t{(int)b.Action}\t{frame.cheers}\t{frame.g0}\t{frame.g1}");
+                var s=frame.snow;
+                row+=System.FormattableString.Invariant($"\t{a.Energy:R}\t{b.Energy:R}\t{s.at}\t{s.target}\t{s.hit}\t{s.x:R}\t{s.z:R}\t{s.r0}\t{s.r1}\t{s.charge}\t{s.hot}\t{s.radius:R}");
                 File.AppendAllText(Path.Combine(directory,"states.tsv"),row+"\n");
             }
             if(Now<firstTap || Now-lastAction<.133f)return;

@@ -15,7 +15,7 @@ namespace Brrcade
         const string Endpoint="wss://brrcade-akhada.campusdrop-fft26.workers.dev/v1/play";
         [Serializable] class Hello {
             public string t="hello",resume;
-            public int v=2,seat,hero,gear;
+            public int v=3,seat,hero,gear;
             public float[] layout;
         }
         [Serializable] class InputPacket {
@@ -181,6 +181,10 @@ namespace Brrcade
         }
         public void Start()=>Send("start");
         public void Cheer()=>Send("cheer");
+        public void Snowball(int target){
+            if(!Connected || Seat!=2 || target<0 || target>1 || State==null || !State.ReadyToThrow(target))return;
+            wire.Send(target==0?"{\"t\":\"snow\",\"target\":0}":"{\"t\":\"snow\",\"target\":1}");
+        }
         public void Again()=>Send("again");
         void Send(string command){if(Connected)wire.Send("{\"t\":\""+command+"\"}");}
 
@@ -238,7 +242,7 @@ namespace Brrcade
                             break;
                         case "s":
                             var f=JsonUtility.FromJson<Frame>(json);
-                            if(!f.Valid)throw new FormatException();
+                            if(!f.Valid || f.snow==null || !f.snow.Valid)throw new FormatException();
                             State=f;ReceivedAt=now;
                             if(f.phase>0)choice=-1;
                             else if(choice!=-1 && Seat<2 && now>=retryChoice){

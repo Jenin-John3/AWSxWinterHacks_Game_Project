@@ -34,8 +34,8 @@ namespace Heisenet.Editor
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Main,true)};
             PlayerSettings.companyName="Heisenet";
             PlayerSettings.productName="Brrcade";
-            PlayerSettings.bundleVersion="1.2.2";
-            PlayerSettings.Android.bundleVersionCode=6;
+            PlayerSettings.bundleVersion="1.3.0";
+            PlayerSettings.Android.bundleVersionCode=7;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,AndroidId);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone,AndroidId);
             PlayerSettings.SplashScreen.show=false;

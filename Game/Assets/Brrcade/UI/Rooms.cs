@@ -82,7 +82,7 @@ namespace Brrcade
                 ui.Box(x,669,w,96,Dark,20);
                 ui.Mid(WaitLine,x+w*.5f,716,36,Sun,Face.Sport,w);
             }
-            string tip=Fan?"Cheer when the match starts.":Mismatch?"Both choose Fists or both choose Weapons.":"Share the code only with friends.";
+            string tip=Fan?"Tap a name to throw snow. Cheer for chai.":Mismatch?"Both choose Fists or both choose Weapons.":"Share the code only with friends.";
             ui.Box(W*.709f-272,784,544,68,Alpha(Night,.91f),22);
             ui.Mid(tip,W*.709f,816,27,Mismatch?Gold:Dull,Face.Bold,505);
         }
