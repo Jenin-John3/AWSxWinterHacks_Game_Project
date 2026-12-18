@@ -20,12 +20,14 @@ export function offlineBuild() {
         .sort();
       const files = [
         "mark.svg",
+        "ridge.svg",
         "whiteout.webp",
         "icon-192.png",
         "icon-512.png",
         "manifest.webmanifest",
         "sky.webp",
         "operator.glb",
+        "stride.webp",
         "how-to-play/index.html",
         "how-to-play/manual.css",
         "how-to-play/map.svg",

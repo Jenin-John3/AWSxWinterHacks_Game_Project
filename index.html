@@ -119,25 +119,33 @@
         </div>
       </header>
       <main id="menu">
-        <div class="eyebrow"><b></b> SPITI VALLEY&ensp; / &ensp;WINTER FPS</div>
         <h1>WHITEOUT</h1>
-        <p class="tagline">One life. Outlast the storm.</p>
         <div class="choices">
-          <button id="royalePlay" class="action primary" data-act="royale">
-            <img alt="" src="/mark.svg" /><span
-              >AR Royale<small>2–50 players · One life</small></span
-            ><i data-lucide="chevrons-right"></i>
-          </button>
+          <div class="playRow arModes">
+            <button id="royalePlay" class="action primary" data-act="royale">
+              <img alt="" src="/ridge.svg" /><span
+                >AR Royale<small>2–50 players · One life</small></span
+              ><i data-lucide="arrow-right"></i>
+            </button>
+            <button id="soloAR" class="action" data-act="survival">
+              <i data-lucide="bot"></i
+              ><span>Solo AR<small>Survival</small></span>
+            </button>
+          </div>
           <div class="playRow">
             <button class="action" data-act="arena">
-              <i data-lucide="globe"></i>
+              <i data-lucide="mountain-snow"></i>
               <span id="arenaLabel"
                 >Global arena<small>Quick play · No camera</small></span
               >
-              <i data-lucide="chevrons-right"></i>
+              <i data-lucide="chevron-right"></i>
             </button>
-            <button data-act="loadout" aria-label="Choose arena weapon">
-              <i data-lucide="sliders-horizontal"></i>Loadout
+            <button
+              data-act="loadout"
+              aria-label="Choose arena weapon"
+              title="Loadout"
+            >
+              <i data-lucide="sliders-horizontal"></i>
             </button>
           </div>
           <div class="playRow private">
@@ -153,17 +161,14 @@
               <i data-lucide="target"></i> Firing range
             </button>
             <button data-act="solo">
-              <i data-lucide="scan"></i> Solo camera
+              <i data-lucide="scan"></i> Camera practice
             </button>
           </div>
         </div>
       </main>
       <footer id="footer">
-        <button data-act="credits">
-          TEAM HEISENET <span>/</span> WINTER HACKS 2026</button
-        ><a href="/how-to-play/">
-          <i data-lucide="book-open"></i> Field manual
-        </a>
+        <button data-act="credits"><i data-lucide="info"></i> Credits</button
+        ><a href="/how-to-play/"> <i data-lucide="book-open"></i> Guide </a>
       </footer>
       <section id="arena" aria-label="Spiti Relay" hidden>
         <canvas id="land"></canvas>
@@ -191,13 +196,13 @@
             <span>Move</span>
           </div>
           <button class="pad" id="aPulse" aria-label="Thermal pulse">
-            <i data-lucide="waves"></i><span>Pulse</span>
+            <i data-lucide="waves"></i><span></span>
           </button>
           <button class="pad" id="aAim" aria-label="Toggle sight">
-            <i data-lucide="scan"></i><span>Aim</span>
+            <i data-lucide="scan"></i>
           </button>
           <button class="pad" id="aReload" aria-label="Reload magazine">
-            <i data-lucide="rotate-cw"></i><span>Reload</span>
+            <i data-lucide="rotate-cw"></i>
           </button>
           <button id="aFire" aria-label="Hold to fire">
             <i data-lucide="crosshair"></i>
@@ -218,13 +223,13 @@
         <div id="vitals"><span id="health"></span><span id="ammo"></span></div>
         <div id="controls">
           <button class="pad" id="pulse" aria-label="Thermal pulse">
-            <i data-lucide="waves"></i><span>Pulse</span>
+            <i data-lucide="waves"></i><span></span>
           </button>
           <button class="pad" id="ads" aria-label="Aim down sights">
-            <i data-lucide="scan"></i><span>Aim</span>
+            <i data-lucide="scan"></i>
           </button>
           <button class="pad" id="reload" aria-label="Reload">
-            <i data-lucide="rotate-cw"></i><span>Reload</span>
+            <i data-lucide="rotate-cw"></i>
           </button>
           <button id="fire" aria-label="Fire">
             <i data-lucide="crosshair"></i>

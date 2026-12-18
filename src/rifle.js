@@ -612,6 +612,10 @@ export function createWeapon(canvas) {
     down,
     gun = 0,
     motion = 0,
+    densityCap = 1.35,
+    gait = 0,
+    turn = 0,
+    rise = 0,
   }) {
     if (active !== gun) {
       bodies[active].visible = false;
@@ -639,10 +643,10 @@ export function createWeapon(canvas) {
     }
     if (prefs.quiet) {
       kick *= 0.23;
-      motion = 0;
+      motion = turn = rise = 0;
     }
     const density = Math.min(
-      prefs.low ? 0.9 : 1.35,
+      prefs.low ? 0.9 : densityCap,
       devicePixelRatio,
       Math.sqrt(1350000 / (w * h)),
     );
@@ -672,12 +676,13 @@ export function createWeapon(canvas) {
     const side = Math.min(1, (w / h) * 0.94),
       portrait = 1 - Math.min(1, w / h);
     const sway =
-      Math.sin(t * 0.0023) * 0.003 + motion * Math.sin(t * 0.008) * 0.013;
-    const lift = motion * Math.sin(t * 0.016) * 0.006;
+      (prefs.quiet ? 0 : Math.sin(t * 0.0023) * 0.003) +
+      motion * Math.sin(gait) * 0.013;
+    const lift = motion * Math.sin(gait * 2) * 0.006;
     group.position.set(
-      hip * (0.185 * side + sway) + dip * 0.065,
+      hip * (0.185 * side + sway - turn * 0.012) + dip * 0.065,
       -0.207 +
-        hip * (-0.096 - portrait * 0.116 + sway + lift) -
+        hip * (-0.096 - portrait * 0.116 + sway + lift - rise * 0.009) -
         dip * 0.119 -
         down * 0.45,
       -0.49 -
@@ -689,7 +694,7 @@ export function createWeapon(canvas) {
     group.rotation.set(
       hip * 0.112 + kick * 0.044 - dip * 0.12 - down * 0.52,
       hip * 0.165 * side + dip * 0.12,
-      hip * (-0.055 + sway) + dip * 1.07 + kick * 0.022,
+      hip * (-0.055 + sway - turn * 0.038) + dip * 1.07 + kick * 0.022,
     );
     mag.position.y = -0.32 * Math.pow(dip, 3);
     hand.position.set(0.015 * dip, -0.22 * dip, 0.24 * dip);

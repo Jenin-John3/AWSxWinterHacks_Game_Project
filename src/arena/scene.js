@@ -1,3 +1,4 @@
+import { operators, walk } from "./operator.js";
 import * as T from "three";
 import { prefs } from "../preferences.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -41,71 +42,8 @@ export async function createScene(canvas) {
   scene.add(sun, new T.HemisphereLight(0xd6edff, 0xb9cce2, 1.71));
   const backdrop = buildOutpost(scene, sky);
   const effects = winter(scene);
-  const shade = document.createElement("canvas");
-  shade.width = shade.height = 64;
-  const c = shade.getContext("2d"),
-    g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, "#000d");
-  g.addColorStop(0.5, "#0007");
-  g.addColorStop(1, "#0000");
-  c.fillStyle = g;
-  c.fillRect(0, 0, 64, 64);
-  const shadow = new T.Mesh(
-    new T.PlaneGeometry(1.65, 1.25),
-    new T.MeshBasicMaterial({
-      map: new T.CanvasTexture(shade),
-      color: 0x1d3242,
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  const actors = [];
-  function actor() {
-    const root = new T.Group(),
-      body = glb.scene.clone(true);
-    const mat = new T.MeshLambertMaterial({ vertexColors: true });
-    const joints = {};
-    body.traverse((m) => {
-      if (m.isMesh) {
-        m.material = mat;
-        m.receiveShadow = true;
-        joints[m.name] = m;
-      }
-    });
-    for (const [parent, child] of [
-      ["thighL", "calfL"],
-      ["thighR", "calfR"],
-      ["chest", "mask"],
-    ])
-      joints[parent].attach(joints[child]);
-    const sh = shadow.clone();
-    sh.position.y = 0.019;
-    const flash = new T.Mesh(
-      new T.OctahedronGeometry(0.087),
-      new T.MeshBasicMaterial({ color: 0xffdc70 }),
-    );
-    flash.position.set(-0.045, 1.4, -0.94);
-    const dot = new T.Mesh(
-      new T.OctahedronGeometry(0.085),
-      new T.MeshBasicMaterial({ color: 0xff561c }),
-    );
-    dot.position.y = 2.16;
-    dot.scale.set(1, 0.82, 1);
-    root.add(sh, body, flash, dot);
-    scene.add(root);
-    return {
-      root,
-      joints,
-      mat,
-      body,
-      flash,
-      dot,
-      phase: 0,
-      shoot: -1000,
-      hurt: -1000,
-    };
-  }
+  const actors = [],
+    actor = operators(scene, glb);
   const beams = Array.from({ length: 24 }, () => {
     const geo = new T.BufferGeometry();
     geo.setAttribute(
@@ -189,6 +127,7 @@ export async function createScene(canvas) {
     now,
     storm,
     motion,
+    gait,
   }) {
     // Adjust only after a sustained run of slow frames. Avoid alternating
     // resolution with every short shader compile or network stall.
@@ -223,7 +162,7 @@ export async function createScene(canvas) {
     camera.updateProjectionMatrix();
     camera.position.set(
       me.x,
-      1.52 + (prefs.quiet ? 0 : motion * 0.016 * Math.sin(t * 0.016)),
+      1.52 + (prefs.quiet ? 0 : motion * 0.012 * Math.sin(gait * 2)),
       me.z,
     );
     camera.rotation.set(
@@ -241,17 +180,16 @@ export async function createScene(canvas) {
     for (const a of actors) if (a) a.root.visible = false;
     for (const p of ps) {
       if (p.id === id) continue;
-      const a = (actors[p.id] ??= actor()),
-        j = a.joints;
+      const a = (actors[p.id] ??= actor());
       const dead = p.dead > now;
       const fall = dead ? clamp(1 - (p.dead - now) / 2800, 0, 1) : 0;
       if (fall > 0.6) continue;
       a.root.visible = true;
-      const speed = a.last
-        ? Math.min(1, (distance(p, a.last) * 1000) / (dt * 2.1 + 0.01))
-        : 0;
-      a.last = { x: p.x, z: p.z };
-      a.phase += dt * 0.011 * speed;
+      const travel = a.last ? distance(p, a.last) : 0;
+      a.last ??= {};
+      a.last.x = p.x;
+      a.last.z = p.z;
+      walk(a, dead ? 0 : travel, dt, true, p.tilt, t, p.id);
       a.root.position.set(p.x, 0, p.z);
       a.root.rotation.set(0, -p.yaw, 0, "YXZ");
       a.body.rotation.x = fall ? Math.min(1, fall * 4.7) * 1.48 : 0;
@@ -264,21 +202,6 @@ export async function createScene(canvas) {
       a.dot.visible = !dead;
       a.dot.rotation.y = t * 0.002;
       a.flash.visible = !prefs.quiet && t - a.shoot < 91;
-      j.chest.rotation.x =
-        p.tilt * 0.7 - Math.max(0, 1 - (t - a.shoot) / 170) * 0.09;
-      j.chest.position.y =
-        0.92 +
-        Math.sin(t * 0.0025 + p.id) * 0.008 +
-        speed * Math.abs(Math.cos(a.phase)) * 0.031;
-      for (const [n, side] of [
-        [1, "L"],
-        [-1, "R"],
-      ]) {
-        const s = Math.sin(a.phase) * n * speed;
-        j["thigh" + side].rotation.x = 0.39 * s;
-        j["calf" + side].rotation.x =
-          -Math.max(0, Math.cos(a.phase) * n) * speed * 0.57;
-      }
     }
     for (const b of beams) {
       b.line.visible = t - b.at < 100;

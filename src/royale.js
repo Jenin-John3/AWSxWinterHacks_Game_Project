@@ -1,4 +1,26 @@
+import {
+  createIcons,
+  X,
+  UserRound,
+  UsersRound,
+  LogIn,
+  Copy,
+  Camera,
+  Play,
+  Check,
+  Menu,
+  RotateCw,
+  Waves,
+  LogOut,
+  Trophy,
+  ChevronLeft,
+  MountainSnow,
+  Flame,
+  Skull,
+  ShieldCheck,
+} from "lucide";
 import QRCode from "qrcode";
+import { smoothHeading, weaponMotion } from "./motion.js";
 import { prefs, remember, buzz } from "./preferences.js";
 import { cleanName } from "./identity.js";
 import { socketFor } from "./endpoint.js";
@@ -27,46 +49,45 @@ const newCode = () =>
 const clampPitch = (n) => Math.max(-32, Math.min(32, n));
 const form = (invite) => `
 <section class="gCard" id="gSetup">
-<div class="gHead"><img src="/mark.svg" alt="">WHITEOUT / FIELD OPS<button data-g="leave" aria-label="Back">×</button></div>
-<h2>AR <em>Royale</em></h2>
-<p>2–50 phones · One life each. Aim at virtual opponents on the camera view. Last player or team standing wins.</p>
-<label class="gName">Username<input id="gName" maxlength="12" autocomplete="off" placeholder="Auto" value="${prefs.name}"></label>
-<div class="gRow"><button data-g="create" class="${invite ? "" : "gHot"}">Host solo</button><button data-g="teams">Host teams</button></div>
-<div class="gRow"><input id="gCode" maxlength="8" aria-label="Room code" placeholder="8-char code" autocapitalize="characters" autocomplete="off" value="${invite}"><button data-g="join" class="${invite ? "gHot" : ""}">Join room →</button></div>
-<small>Private games only. Use a nickname and share the code with people you know. Camera and location permission come next.</small>
+<div class="gHead"><img src="/mark.svg" alt=""><h2>AR Royale</h2><button data-g="leave" aria-label="Back"><i data-lucide="x"></i></button></div>
+<p class="gRules">2–50 players · One life · Aim at virtual targets</p>
+<label class="gName"><i data-lucide="user-round"></i> Username<input id="gName" maxlength="12" autocomplete="off" placeholder="Auto" value="${prefs.name}"></label>
+<div class="gRow"><button data-g="create" class="${invite ? "" : "gHot"}"><i data-lucide="user-round"></i>Host solo</button><button data-g="teams"><i data-lucide="users-round"></i>Host teams</button></div>
+<div class="gRow"><input id="gCode" maxlength="8" aria-label="Room code" placeholder="8-char code" autocapitalize="characters" autocomplete="off" value="${invite}"><button data-g="join" class="${invite ? "gHot" : ""}"><i data-lucide="log-in"></i>Join room</button></div>
+<small><i data-lucide="shield-check"></i> Private room · Camera and location required</small>
 </section>`;
 const lobby = `
 <section class="gCard" id="gRoom" hidden>
-<div class="gHead"><img src="/mark.svg" alt=""> <span id="gMode"></span><button data-g="leave" aria-label="Leave lobby">×</button></div>
+<div class="gHead"><img src="/mark.svg" alt=""> <span id="gMode"></span><button data-g="leave" aria-label="Leave lobby"><i data-lucide="x"></i></button></div>
 <div class="gCols"><div>
-<div class="gShare"><div><small>ROOM CODE</small><b id="gKey"></b><button data-g="copy">Copy invitation</button></div><img id="gQR" alt="Join room QR"></div>
-<div class="gRow" id="gTeams" hidden><button data-g="glacier">Glacier</button><button data-g="ember">Ember</button></div>
+<div class="gShare"><div><small>ROOM CODE</small><b id="gKey"></b><button data-g="copy"><i data-lucide="copy"></i>Copy invite</button></div><img id="gQR" alt="Join room QR"></div>
+<div class="gRow" id="gTeams" hidden><button data-g="glacier"><i data-lucide="mountain-snow"></i>Glacier</button><button data-g="ember"><i data-lucide="flame"></i>Ember</button></div>
 <small id="gCount"></small>
 <div class="gRoster" id="gRoster"></div>
 </div><div class="gPrep">
 <strong id="gYou"></strong>
-<p>Stay still in a clear private space. Your camera stays on this phone. During play, others see your approximate position. The server gets rounded GPS until you leave or are out.</p>
-<button data-g="enable" class="gHot" id="gEnable">Enable camera & location</button>
+<p>Stay still in a clear space. Video stays on your phone. Rounded GPS goes to the server until you leave or are out. Players see approximate positions during play.</p>
+<button data-g="enable" class="gHot" id="gEnable"><i data-lucide="camera"></i>Enable camera &amp; location</button>
 <small id="gStatus" role="status">Use HTTPS outdoors with a clear view of the sky.</small>
-<div class="gRow"><button data-g="ready" id="gReady" disabled>Ready</button><button data-g="start" id="gStart" class="gHot" disabled>Start match</button></div>
+<div class="gRow"><button data-g="ready" id="gReady" disabled><i data-lucide="check"></i>Ready</button><button data-g="start" id="gStart" class="gHot" disabled><i data-lucide="play"></i>Start match</button></div>
 </div></div></section>`;
 const hudMarkup = `
 <section id="gHud" hidden>
 <button id="gMap" data-g="map" aria-label="Show field map"><canvas id="gRadar"></canvas><span id="gHeading"></span></button>
-<aside id="gMapPanel"><h3>Field map</h3><small>Approximate GPS · Select a player</small><div id="gMapList"></div><button data-g="map">Back to match</button></aside>
-<div id="gScore"><strong id="gAlive"></strong><span id="gKills"></span></div>
-<button id="gExit" data-g="pause" aria-label="Match menu">☰</button>
+<aside id="gMapPanel"><h3>Field map</h3><small>Approximate GPS · Select a player</small><div id="gMapList"></div><button data-g="map"><i data-lucide="chevron-left"></i>Back to match</button></aside>
+<div id="gScore"><div><i data-lucide="users-round"></i><strong id="gAlive"></strong><i data-lucide="skull"></i><strong id="gKills"></strong></div><span id="gIdentity"></span></div>
+<button id="gExit" data-g="pause" aria-label="Match menu"><i data-lucide="menu"></i></button>
 <div id="gFeed" hidden></div>
-<button class="pad" data-g="pulse" id="gPulse"><b>◎</b><span id="gPulseText">Pulse</span></button>
-<button class="pad" data-g="reload" id="gReload"><b>↻</b>Reload</button>
+<button class="pad" data-g="pulse" id="gPulse" aria-label="Thermal pulse"><i data-lucide="waves"></i><span id="gPulseText"></span></button>
+<button class="pad" data-g="reload" id="gReload" aria-label="Reload"><i data-lucide="rotate-cw"></i></button>
 <button id="gFire" aria-label="Hold to fire"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3"><circle cx="24" cy="24" r="15"/><path d="M24 2v13m0 18v13M2 24h13m18 0h13"/></svg></button>
 <div id="gVitals"><strong id="gHealth"></strong><span id="gAmmo"></span></div>
 </section>
 <section class="gCard" id="gBoard" hidden>
-<div class="gHead"><img src="/mark.svg" alt=""><span id="gTitle"></span><button data-g="close" aria-label="Close">×</button></div>
-<h2 id="gResult"></h2><p id="gDetail"></p>
+<div class="gHead"><img src="/mark.svg" alt=""><span id="gTitle"></span><button data-g="close" aria-label="Close"><i data-lucide="x"></i></button></div>
+<div class="gOutcome"><i data-lucide="trophy"></i><i data-lucide="skull"></i><h2 id="gResult"></h2></div><p id="gDetail"></p>
 <div class="gRoster" id="gRanks"></div>
-<div class="gRow"><button id="gReturn" data-g="close" class="gHot">Return</button><button data-g="leave">Leave match</button></div>
+<div class="gRow"><button id="gReturn" data-g="close" class="gHot">Return</button><button data-g="leave"><i data-lucide="log-out"></i>Leave match</button></div>
 </section>
 <div id="gMessage" hidden role="status"></div>`;
 
@@ -77,6 +98,29 @@ export function royale({ invite = "", home, loadWeapon, wake, profileLabel }) {
   const on = (el, type, fn) =>
     el.addEventListener(type, fn, { signal: abort.signal });
   root.innerHTML = form(invite) + lobby + hudMarkup;
+  createIcons({
+    root,
+    icons: {
+      X,
+      UserRound,
+      UsersRound,
+      LogIn,
+      Copy,
+      Camera,
+      Play,
+      Check,
+      Menu,
+      RotateCw,
+      Waves,
+      LogOut,
+      Trophy,
+      ChevronLeft,
+      MountainSnow,
+      Flame,
+      Skull,
+      ShieldCheck,
+    },
+  });
   root.hidden = false;
   const draw = createView(root);
   const v = {
@@ -109,6 +153,10 @@ export function royale({ invite = "", home, loadWeapon, wake, profileLabel }) {
     closed = false,
     live = false,
     stopped = false;
+  const sway = weaponMotion();
+  let filteredYaw,
+    filteredPitch,
+    nextFrame = 0;
   let lastFrame = 0,
     frame,
     linkAt = 0,
@@ -237,7 +285,7 @@ export function royale({ invite = "", home, loadWeapon, wake, profileLabel }) {
       ready + " ready · " + game.players.length + " / " + LIMIT + " joined";
     $("gMode").textContent = "AR ROYALE / " + (game.teams ? "TEAMS" : "SOLO");
     $("gReady").disabled = me.ready || me.accuracy == null || !stream;
-    $("gReady").textContent = me.ready ? "Ready ✓" : "Ready";
+    $("gReady").classList.toggle("confirmed", me.ready);
     $("gStart").hidden = !host;
     const missingTeam =
       game.teams && new Set(game.players.map((p) => p.team)).size !== 2;
@@ -332,6 +380,7 @@ export function royale({ invite = "", home, loadWeapon, wake, profileLabel }) {
       : v.byId.get(game.winner)?.name;
     const won = game.winner === (game.teams ? me.team : me.id);
     $("gBoard").classList.toggle("won", won);
+    $("gBoard").classList.toggle("out", !won && !me.alive);
     const end =
       game.winner == null ? "Draw" : won ? "Victory" : victor + " wins";
     $("gResult").textContent =
@@ -348,9 +397,7 @@ export function royale({ invite = "", home, loadWeapon, wake, profileLabel }) {
           : "Match drawn. "
         : me.alive
           ? "The match is still running. "
-          : game.players.filter((p) => p.alive).length + " still playing. ") +
-      game.checks +
-      " Cedar checks.";
+          : game.players.filter((p) => p.alive).length + " still playing. ");
     roster(
       $("gRanks"),
       [...game.players].sort(
@@ -404,9 +451,15 @@ export function royale({ invite = "", home, loadWeapon, wake, profileLabel }) {
     if (!v.byId.get(v.focus)?.alive) v.focus = null;
     if ($("gHud").classList.contains("expanded")) mapList();
     const alive = state.players.filter((q) => q.alive).length;
-    $("gAlive").textContent = alive + " ALIVE";
-    $("gKills").textContent =
-      (game.teams ? teams[me.team] : me.name) + " · " + me.kills + " K";
+    const score = $("gScore");
+    const summary = alive + " alive, " + me.kills + " kills";
+    if (score.title !== summary) {
+      score.title = summary;
+      score.setAttribute("aria-label", summary);
+      $("gAlive").textContent = alive;
+      $("gKills").textContent = me.kills;
+      $("gIdentity").textContent = game.teams ? teams[me.team] : me.name;
+    }
     for (const e of state.events) {
       const victim = v.byId.get(e.to);
       if (e.by === id) {
@@ -457,9 +510,7 @@ export function royale({ invite = "", home, loadWeapon, wake, profileLabel }) {
         const shot = m.shot;
         v.ammo = shot.ammo;
         v.reloadAt = shot.reloadAt;
-        v.shotAt = t;
-        sound("shot");
-        buzz();
+        // The local trigger already played the muzzle and recoil effects.
         if (shot.reloadAt) sound("reload");
         if (shot.kind !== "miss") {
           v.damage = shot.damage ?? rules.damage;
@@ -522,6 +573,7 @@ export function royale({ invite = "", home, loadWeapon, wake, profileLabel }) {
     if (!sensor || (!v.absolute && data.absolute)) {
       yawOffset = data.absolute ? 0 : -data.yaw;
       pitchOffset = -data.pitch;
+      filteredYaw = undefined;
     }
     sensor = Date.now();
     heading = data.yaw;
@@ -587,7 +639,7 @@ export function royale({ invite = "", home, loadWeapon, wake, profileLabel }) {
           facingMode: { ideal: "environment" },
           width: { ideal: prefs.low ? 854 : 1280 },
           height: { ideal: prefs.low ? 480 : 720 },
-          frameRate: { ideal: prefs.low ? 18 : 24 },
+          frameRate: { ideal: prefs.low ? 18 : 30 },
         },
         audio: false,
       });
@@ -659,6 +711,7 @@ export function royale({ invite = "", home, loadWeapon, wake, profileLabel }) {
       me.x == null ||
       v.now < game.start ||
       v.now < v.reloadAt ||
+      v.ammo <= 0 ||
       t - previous < 245 ||
       !$("gBoard").hidden ||
       $("gHud").classList.contains("expanded")
@@ -666,19 +719,35 @@ export function royale({ invite = "", home, loadWeapon, wake, profileLabel }) {
       return;
     const { yaw, pitch } = v;
     const q = sighted(v.marks, yaw, pitch);
-    if (send({ action: "fire", target: q?.id, yaw, pitch, seq: ++seq }))
-      previous = t;
+    if (send({ action: "fire", target: q?.id, yaw, pitch, seq: ++seq })) {
+      previous = v.shotAt = t;
+      sound("shot");
+      buzz();
+    }
   }
   function render(t) {
     if (closed || stopped) return;
     frame = requestAnimationFrame(render);
     if (document.hidden) return;
     const reading = !$("gBoard").hidden || hud.classList.contains("expanded");
-    if (t - lastFrame < (reading ? 80 : prefs.low ? 32 : 15)) return;
+    // Use display cadence for play. Carry fractional time in battery saver.
+    v.reading = reading;
+    const interval = reading ? 80 : prefs.low ? 1000 / 30 : 0;
+    if (interval && t + 1 < nextFrame) return;
+    nextFrame = (nextFrame > t - interval ? nextFrame : t) + interval;
+    const dt = t - lastFrame;
     lastFrame = t;
     v.now = Date.now() + offset;
-    v.yaw = delta(heading + yawOffset);
-    v.pitch = clampPitch(elevation + pitchOffset);
+    if (filteredYaw === undefined || dt > 100) {
+      filteredYaw = heading;
+      filteredPitch = elevation;
+    } else {
+      filteredYaw = smoothHeading(filteredYaw, heading, dt);
+      filteredPitch = smoothHeading(filteredPitch, elevation, dt);
+    }
+    v.yaw = delta(filteredYaw + yawOffset);
+    v.pitch = clampPitch(filteredPitch + pitchOffset);
+    v.sway = sway(v.yaw, v.pitch, dt);
     if (v.reloadAt && v.reloadAt <= v.now) {
       v.ammo = 24;
       v.reloadAt = 0;

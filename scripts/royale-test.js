@@ -70,6 +70,10 @@ try {
   const b = await player("Ravi", 12.00032, code, 740, 360);
   await b.tap("[data-g=glacier]");
   await b.waitForSelector("[data-g=glacier][aria-pressed=true]");
+  // Refresh the mock after navigation so slow devices get a recent fix.
+  await a
+    .context()
+    .setGeolocation({ latitude: 12, longitude: 70, accuracy: 8 });
   await a.tap("#gEnable");
   await a.waitForSelector("#gReady:enabled");
   await b
@@ -97,6 +101,12 @@ try {
   await b.waitForSelector("#gFire");
   await a.waitForTimeout(3500);
   await capture(a, "live");
+  assert.equal(await a.innerText("#gAlive"), "2");
+  assert.equal(await a.innerText("#gKills"), "0");
+  for (const id of ["gPulse", "gReload", "gExit"]) {
+    assert.ok(await a.locator("#" + id + " svg").isVisible());
+    assert.ok(await a.getAttribute("#" + id, "aria-label"));
+  }
   // Read back during a painted frame, before WebGL discards its buffer.
   await a.waitForFunction(
     () =>
@@ -130,6 +140,8 @@ try {
   assert.ok(shots.length >= 6);
   for (const p of [a, b])
     assert.equal(await p.locator("video").evaluate((v) => v.srcObject), null);
+  assert.ok(await a.locator("#gBoard .lucide-trophy").isVisible());
+  assert.ok(await b.locator("#gBoard .lucide-skull").isVisible());
   await capture(a, "win");
   await capture(b, "out");
   await a.tap("#gBoard [data-g=leave]");

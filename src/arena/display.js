@@ -247,7 +247,7 @@ export function makeDisplay() {
         ? "Active"
         : me.charge > now
           ? Math.ceil((me.charge - now) / 1000) + "s"
-          : "Pulse",
+          : "",
     );
     pulse.classList.toggle("on", heat);
     $("aAim").classList.toggle("on", aim);

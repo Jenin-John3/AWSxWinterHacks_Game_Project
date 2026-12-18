@@ -20,6 +20,7 @@ export const prefs = {
     : 100,
 };
 export function remember() {
+  document.documentElement.dataset.motion = prefs.quiet ? "reduce" : "full";
   document.documentElement.dataset.hand = prefs.left ? "left" : "right";
   try {
     localStorage.setItem(key, JSON.stringify(prefs));

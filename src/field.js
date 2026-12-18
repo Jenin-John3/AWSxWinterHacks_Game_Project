@@ -1,13 +1,14 @@
-import { gear, burst } from "./gear.js";
-import { paintThermal } from "./thermal.js";
+import { weaponMotion } from "./motion.js";
+import { tintPose, playerTag, burst } from "./gear.js";
+import { paintBody } from "./thermal.js";
 import { prefs } from "./preferences.js";
 import { project, onTarget, VestTracker } from "./pose.js";
 import { weather, rules as R } from "./rules.js";
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-export function context(canvas, w, h) {
+export function context(canvas, w, h, densityCap = 1.65) {
   const d = Math.min(
     window.devicePixelRatio || 1,
-    prefs.low ? 1 : 1.65,
+    prefs.low ? 1 : densityCap,
     Math.sqrt(1600000 / (w * h)),
   );
   if (
@@ -108,27 +109,11 @@ export function sight(c, x, y, lock, kick, ads, confirm, outcome) {
   }
   c.restore();
 }
-function mark(c, p, thermal, masked) {
+function mark(c, p, thermal) {
   const { cx, bx, radius: r, top, bottom } = p;
   c.save();
   c.strokeStyle = thermal ? "#ffc569" : "#ffffffb0";
   c.lineWidth = 1.6;
-  if (thermal && !masked) {
-    const grad = c.createLinearGradient(cx - r, top, cx + r, bottom);
-    grad.addColorStop(0, "#ff230099");
-    grad.addColorStop(0.5, "#ffcb55cc");
-    grad.addColorStop(1, "#ff230080");
-    c.fillStyle = grad;
-    c.shadowColor = "#ff722b";
-    c.shadowBlur = 15;
-    c.beginPath();
-    c.moveTo(cx - r, top);
-    c.lineTo(cx + r, top);
-    c.lineTo(bx + r * 0.8, bottom);
-    c.lineTo(bx - r * 0.8, bottom);
-    c.closePath();
-    c.fill();
-  }
   for (const dir of [-1, 1])
     for (const s of [-1, 1]) {
       const x = (s < 0 ? cx : bx) + dir * r * 1.1,
@@ -219,6 +204,7 @@ export class Field {
     this.recoil = 0;
     this.aim = false;
     this.pointer = null;
+    this.sway = weaponMotion();
     this.lock = false;
     this.targets = [];
     this.tracker = new VestTracker();
@@ -247,7 +233,7 @@ export class Field {
     const live = now >= r.start && !down && now < r.end;
     let note = "";
     if (cam) {
-      cam.sample(t, thermal);
+      cam.sample(t);
       this.video.style.setProperty("--zoom", zoom);
       this.video.style.filter = thermal
         ? "grayscale(1) contrast(1.4) brightness(.65)"
@@ -273,19 +259,21 @@ export class Field {
         (group ? !!aim.player : this.targets.length === 1);
       this.target = this.lock ? aim.id : undefined;
       if (group) {
-        for (const q of this.targets) gear(f, q, now, thermal);
+        for (const q of this.targets) {
+          tintPose(f, q, thermal);
+          playerTag(f, q, now);
+        }
         if (!this.targets.length) note = "FRAME A PLAYER";
         else if (this.targets.some((q) => !q.player))
-          note = "TAP A VEST TO CYCLE NAMES";
+          note = "TAP A TORSO TO SET A NAME";
       } else if (this.targets.length === 1) {
-        // A new pulse may start just before the next camera frame.
-        // Keep the lock brackets steady until its mask arrives.
-        const useMask = thermal && !!cam.worker && cam.canMask && !prefs.low;
-        if (useMask && !this.targets[0].down)
-          paintThermal(f, cam, w, h, zoom, this.targets[0]);
         const tracked = this.targets[0];
-        if (!tracked.down) mark(f, tracked, thermal, useMask);
-        if (r.mode === "duel") gear(f, tracked, now, thermal);
+        if (!tracked.down) {
+          if (prefs.low || !paintBody(f, cam, w, h, zoom, tracked, thermal))
+            tintPose(f, tracked, thermal);
+          mark(f, tracked, thermal);
+        }
+        if (r.mode === "duel") playerTag(f, tracked, now);
       } else
         note =
           this.targets.length > 1
@@ -323,6 +311,7 @@ export class Field {
       t,
       ads: this.ads,
       aimPoint: this.pointer,
+      ...this.sway((x / w - 0.5) * 75, (0.5 - y / h) * 45, dt),
       kick,
       shot: t - this.sent,
       reload,

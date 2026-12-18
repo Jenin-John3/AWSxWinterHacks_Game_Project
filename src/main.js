@@ -2,10 +2,16 @@ import "./hud.css";
 import { GUNS } from "./arena/map.js";
 import "./portrait.css";
 import "./landscape.css";
+import "./alpine.css";
+import { paintBody } from "./thermal.js";
+import { tintPose } from "./gear.js";
 import { cleanName } from "./identity.js";
 import { prefs, remember, buzz } from "./preferences.js";
 import {
+  Bot,
   createIcons,
+  MountainSnow,
+  Info,
   Settings,
   Volume2,
   VolumeX,
@@ -54,6 +60,9 @@ const app = $("app"),
   fx = $("fx");
 const field = new Field(video, fx, $("field"));
 const icons = {
+  Bot,
+  MountainSnow,
+  Info,
   Settings,
   Volume2,
   VolumeX,
@@ -542,7 +551,7 @@ function updatePreview() {
       : p.ready
         ? "Waiting for everyone to get ready."
         : r.capacity > 2
-          ? "Tap each vest during play to match its name."
+          ? "Tap each highlighted torso during play to match its name."
           : "Frame your partner’s shoulders and waist.") +
     "</p>" +
     (p.ready ? "" : action("ready", "Ready", "crosshair")) +
@@ -667,7 +676,7 @@ function updateConnection() {
     menu.querySelector(".tagline").textContent =
       "Practice preview · Multiplayer unavailable";
   $("arenaLabel").innerHTML = onlinePlay()
-    ? "Global arena<small>Quick play · No camera</small>"
+    ? "Global arena"
     : "Local arena<small>Offline · Bot practice</small>";
   $("royalePlay").hidden = !onlinePlay();
   for (const k of ["host", "join", "range", "solo"]) {
@@ -692,7 +701,7 @@ if (
 function help() {
   dialog(
     "Field manual",
-    "<p><strong>AR Royale.</strong> Host or join a private room with up to 50 phones. Choose a team if enabled. Allow camera and approximate position sharing. Stay still, turn or swipe to aim at named virtual opponents and hold Fire. Tap the map to see everyone and select a player. Dots are approximate. The camera never identifies people in this mode. Last player or team alive wins.</p><p><strong>Global arena.</strong> Move with the stick and swipe to look. Hold fire and drag to aim. Reach 12 eliminations or lead at the bell. Bots fill empty slots. Pulse reveals rivals on radar. Stay close to the orange relay to recharge faster.</p><p><strong>01 &nbsp; Pair up.</strong> Create a duel and share the code. Use 2–4 phones with consenting friends in a clear private space. Choose the room size under Player ID. Stand still and face each other. With three or four players, tap each vest to set its name before firing.</p><p><strong>02 &nbsp; Aim at the torso.</strong> Turn your phone to aim. Hold fire when the reticle turns orange. Tap Aim to zoom. Six hits eliminate a rival. First to three eliminations or the lead at 90 seconds wins.</p><p><strong>03 &nbsp; Time your pulse.</strong> Each whiteout dims visibility. Pulse clears the storm, highlights the torso for 4.7 seconds and blocks incoming hits for 1.25 seconds. Recharges in 14 seconds.</p><p>Desktop &nbsp; WASD / move · Arrows / look · Space / fire · E / aim · R / reload · Q / pulse · Esc / menu</p>" +
+    "<p><strong>Solo AR.</strong> Stay in place, turn or swipe to aim and hold fire. An orange warning means a bot is about to shoot. Tap the scan icon to face a bot. Clear each wave to regain health.</p><p><strong>AR Royale.</strong> Host or join a private room with up to 50 phones. Choose a team if enabled. Allow camera and approximate position sharing. Stay still, turn or swipe to aim at named virtual opponents and hold Fire. Tap the map to see everyone and select a player. Dots are approximate. The camera never identifies people in this mode. Last player or team alive wins.</p><p><strong>Global arena.</strong> Move with the stick and swipe to look. Hold fire and drag to aim. Reach 12 eliminations or lead at the bell. Bots fill empty slots. Pulse reveals rivals on radar. Stay close to the orange relay to recharge faster.</p><p><strong>01 &nbsp; Pair up.</strong> Create a duel and share the code. Use 2–4 phones with consenting friends in a clear private space. Choose the room size under Player ID. Stand still and face each other. With three or four players, tap each highlighted torso to set its name before firing.</p><p><strong>02 &nbsp; Aim at the torso.</strong> Turn your phone to aim. Hold fire when the reticle turns orange. Tap Aim to zoom. Six hits eliminate a rival. First to three eliminations or the lead at 90 seconds wins.</p><p><strong>03 &nbsp; Time your pulse.</strong> Each whiteout dims visibility. Pulse clears the storm, highlights the torso for 4.7 seconds and blocks incoming hits for 1.25 seconds. Recharges in 14 seconds.</p><p>Desktop &nbsp; WASD / move · Arrows / look · Space / fire · E / aim · R / reload · Q / pulse · Esc / menu</p>" +
       action("dismiss", "Understood", "shield-check"),
   );
 }
@@ -856,7 +865,7 @@ function profileForm() {
   );
 }
 function profileLabel() {
-  $("profileName").textContent = (prefs.name || "Player") + " · ID";
+  $("profileName").textContent = prefs.name || "Player";
 }
 profileLabel();
 overlay.addEventListener("input", (e) => {
@@ -873,6 +882,20 @@ const acts = {
       profileForm() + action("dismiss", "Save", "check"),
       "WHITEOUT / ID",
     ),
+  survival: async () => {
+    const key = ++launch;
+    show("ground");
+    try {
+      const { survival } = await import("./survival.js");
+      if (key === launch) ground = survival({ home, wake, loadWeapon });
+    } catch (e) {
+      if (key === launch) {
+        console.warn(e);
+        home();
+        toast("Solo AR could not load. Refresh and try again.");
+      }
+    }
+  },
   royale: () => playGround(),
   arena: () => playArena(!onlinePlay()),
   practice: () => playArena(true),
@@ -1062,6 +1085,11 @@ function preview(w, h, t) {
         cam.mirror,
       )
     : [];
+  if (
+    poses.length === 1 &&
+    (prefs.low || !paintBody(c, cam, w, h, 1, poses[0]))
+  )
+    tintPose(c, poses[0]);
   const lock = onTarget(poses, w / 2, h / 2);
   const info = $("previewStatus");
   const ready = panel.querySelector("[data-act=ready]");
@@ -1117,7 +1145,7 @@ function updateHud(now, p) {
   const hp = p.immune > now ? 0 : p.hp,
     ammo = loaded(p, now);
   const cool = Math.ceil((p.chargedAt - now) / 1000),
-    pulse = p.thermalEnd > now ? "Active" : cool > 0 ? cool + "s" : "Pulse";
+    pulse = p.thermalEnd > now ? "Active" : cool > 0 ? cool + "s" : "";
   const stamp = [
     score,
     hp,

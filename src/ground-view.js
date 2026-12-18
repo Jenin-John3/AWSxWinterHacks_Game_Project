@@ -101,8 +101,19 @@ export function createView(root) {
   const $ = (id) => document.getElementById(id),
     radar = $("gRadar");
   const suits = [suit(fire), suit(ice)];
+  const stride = new Image();
+  stride.src = "/stride.webp";
+  const steps = new Map();
   let radarAt = 0,
-    assetsAt = 0;
+    lastDraw = 0;
+  const focusScale = new Map();
+  let samples = 0,
+    elapsed = 0,
+    quality = 0;
+  // Keep the reticle and text crisp. Only scale the scene and rifle after
+  // sustained slow frames, never during map/score overlays or tab switches.
+  const sceneDensity = [1.65, 1.3, 1];
+  const rifleDensity = [1.35, 1.1, 0.9];
   const update = (id, s) => {
     const el = $(id);
     if (el.textContent !== s) el.textContent = s;
@@ -199,12 +210,24 @@ export function createView(root) {
     const w = root.clientWidth,
       h = root.clientHeight;
     if (!w || !h) return;
-    const c = context($("field"), w, h),
+    const dt = t - lastDraw;
+    if (!prefs.low && !view.reading && dt > 0 && dt < 150) {
+      elapsed += dt;
+      if (++samples === 90) {
+        const mean = elapsed / samples;
+        if (mean > 24 && quality < 2) quality++;
+        else if (mean < 17.5 && quality > 0) quality--;
+        samples = elapsed = 0;
+      }
+    }
+    const c = context($("field"), w, h, sceneDensity[quality]),
       fx = context($("fx"), w, h);
     const scale = Math.min(w / 74, h / 40),
       cx = w / 2,
       cy = h / 2;
     const lock = sighted(marks, yaw, pitch);
+    const ease = prefs.quiet ? 1 : -Math.expm1((lastDraw - t) / 60);
+    lastDraw = t;
     const thermal = heat > now;
     const storm = weather(now - game.start);
     const snow = storm.intensity * (thermal ? 0.1 : 1);
@@ -228,7 +251,10 @@ export function createView(root) {
         const p = view.byId.get(q.id);
         const focused = lock === q;
         const selected = view.focus === q.id;
-        const s = scale * (focused || selected ? 8.4 : 7.15);
+        const old = focusScale.get(q.id) || 0;
+        const emphasis = old + (Number(focused || selected) - old) * ease;
+        focusScale.set(q.id, emphasis);
+        const s = scale * (7.15 + 1.25 * emphasis);
         if (!focused && !selected) {
           // Keep the outer controls and minimap readable.
           if (
@@ -238,21 +264,51 @@ export function createView(root) {
             continue;
           if (y > h - 88 && (x < 80 || x > w - 94)) continue;
         }
-        c.drawImage(
-          suits[Number(p.shield)],
-          x - s / 3,
-          y - s * 0.55,
-          s * 0.6667,
-          s,
-        );
+        // Rounded positions can only suggest movement. Keep the actual target
+        // at its server slot and animate the rig, never the hit box.
+        if (stride.naturalWidth) {
+          let step = steps.get(q.id);
+          if (!step) {
+            step = { x: p.x, y: p.y, until: 0 };
+            steps.set(q.id, step);
+          }
+          if (p.x !== step.x || p.y !== step.y) {
+            step.x = p.x;
+            step.y = p.y;
+            step.until = t + 1250;
+          }
+          const frame =
+            !prefs.quiet && t < step.until
+              ? (Math.floor(t / 65) + q.id) % 16
+              : 16;
+          c.drawImage(
+            stride,
+            (frame % 5) * 128,
+            Math.floor(frame / 5) * 192,
+            128,
+            192,
+            x - s / 3,
+            y - s * 0.5,
+            (s * 2) / 3,
+            s,
+          );
+        } else {
+          c.drawImage(
+            suits[Number(p.shield)],
+            x - s / 3,
+            y - s * 0.55,
+            (s * 2) / 3,
+            s,
+          );
+        }
         c.fillStyle = "#081b28";
-        c.fillRect(x - s * 0.3, y + s * 0.23, 0.6 * s, 4);
+        c.fillRect(x - s * 0.3, y + s * 0.48, 0.6 * s, 4);
         c.fillStyle = p.shield ? ice : fire;
-        c.fillRect(x - s * 0.3, y + s * 0.23, 0.006 * s * p.hp, 4);
+        c.fillRect(x - s * 0.3, y + s * 0.48, 0.006 * s * p.hp, 4);
         if (selected) {
           c.strokeStyle = ice;
           c.lineWidth = 1.5;
-          c.strokeRect(x - s * 0.35, y - s * 0.53, s * 0.7, s * 0.83);
+          c.strokeRect(x - s * 0.35, y - s * 0.53, s * 0.7, s * 1.05);
         }
         if (!focused)
           nameplate(
@@ -281,16 +337,17 @@ export function createView(root) {
       c.fillRect(0, 0, w, h);
     }
     snowfall(c, w, h, t, snow);
-    const kick = prefs.quiet ? 0 : Math.exp(-(t - shotAt) / 100);
-    if (weapon && (!prefs.low || t - assetsAt >= 32)) {
-      assetsAt = t;
+    const kick = prefs.quiet ? 0 : Math.exp(-Math.max(0, t - shotAt) / 100);
+    if (weapon) {
       weapon({
         w,
         h,
         t,
         kick,
         ads: 0,
-        shot: t - shotAt,
+        ...view.sway,
+        densityCap: rifleDensity[quality],
+        shot: Math.max(0, t - shotAt),
         reload: reloadAt > now ? 1 - (reloadAt - now) / rules.reload : 0,
         down: 0,
       });
@@ -378,7 +435,7 @@ export function createView(root) {
         ? "Active"
         : charge > now
           ? Math.ceil((charge - now) / 1000) + "s"
-          : "Pulse",
+          : "",
     );
     update(
       "gHeading",

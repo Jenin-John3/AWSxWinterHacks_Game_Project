@@ -1,82 +1,70 @@
 import { prefs } from "./preferences.js";
 
-export function gear(c, p, now, heat) {
-  const { cx, top, radius: r, bottom, bx, points, player } = p;
-  const h = bottom - top,
-    x = (bx + cx) / 2;
-  const accent =
-    player?.shieldEnd > now ? "#70faff" : heat ? "#ffaf42" : "#ff773c";
+// Lightweight fallback for battery saver and multi-person tracking.
+// Fill the entire connected silhouette once to avoid dark joints.
+export function tintPose(c, pose, heat = false) {
+  if (pose.down) return;
+  const { points, top, bottom, cx, bx, radius: r } = pose;
+  const body = new Path2D();
+  function limb(a, b, width) {
+    if (!a?.visible || !b?.visible) return;
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    body.moveTo(a.x + Math.sin(angle) * width, a.y - Math.cos(angle) * width);
+    body.arc(b.x, b.y, width, angle - Math.PI / 2, angle + Math.PI / 2);
+    body.arc(a.x, a.y, width, angle + Math.PI / 2, angle + 1.5 * Math.PI);
+    body.closePath();
+  }
+  const mid = { x: cx, y: top, visible: true };
+  body.moveTo(cx - r, top);
+  body.lineTo(cx + r, top);
+  body.lineTo(bx + r * 0.82, bottom);
+  body.lineTo(bx - r * 0.82, bottom);
+  body.closePath();
+  for (const n of [0, 1]) {
+    limb(points[11 + n], points[13 + n], r * 0.29);
+    limb(points[13 + n], points[15 + n], r * 0.21);
+    limb(points[23 + n], points[25 + n], r * 0.41);
+    limb(points[25 + n], points[27 + n], r * 0.29);
+  }
+  const face = points[0];
+  if (face?.visible) {
+    limb(mid, face, r * 0.25);
+    body.moveTo(face.x + r * 0.45, face.y);
+    body.ellipse(face.x, face.y, r * 0.45, r * 0.57, 0, 0, Math.PI * 2);
+  }
   c.save();
-  c.translate(x, top);
+  c.fillStyle = heat ? "#ff682695" : "#ff132c6e";
+  c.fill(body);
+  c.restore();
+}
+
+export function playerTag(c, p, now) {
+  const { player, cx, bx, top, bottom, radius } = p;
+  const x = (cx + bx) / 2;
+  c.save();
   if (p.down) {
     const age = 1 - (player.immune - now) / 3000;
-    if (age < 0.26 && !prefs.quiet)
-      burst(c, 0, h * 0.42, age * 3.8, accent, r * 2);
-    tag(c, player.name + "  /  OUT", 0, h * 0.4, "#ff9168");
-    c.restore();
-    return;
-  }
-  c.rotate(Math.atan2(cx - bx, h));
-  c.scale(r, h);
-  c.fillStyle = heat ? "#ad450994" : "#122636c9";
-  c.strokeStyle = accent;
-  c.lineWidth = 0.025;
-  c.beginPath();
-  for (const [a, b] of [
-    [-0.97, 0.05],
-    [-0.48, -0.04],
-    [-0.25, 0.16],
-    [0.25, 0.16],
-    [0.48, -0.04],
-    [0.97, 0.05],
-    [0.8, 0.34],
-    [0.91, 0.95],
-    [0, 1.03],
-    [-0.91, 0.95],
-    [-0.8, 0.34],
-  ])
-    c.lineTo(a, b);
-  c.closePath();
-  c.fill();
-  c.stroke();
-  c.fillStyle = "#060e18b0";
-  c.fillRect(-0.7, 0.31, 1.4, 0.3);
-  for (let i = -1; i <= 1; i++) {
-    c.fillStyle = "#456079";
-    c.fillRect(i * 0.51 - 0.22, 0.67, 0.44, 0.24);
-    c.fillStyle = "#88a6b9";
-    c.fillRect(i * 0.51 - 0.22, 0.67, 0.44, 0.04);
-  }
-  c.fillStyle = accent;
-  for (let j = -1; j <= 1; j++) c.fillRect(j * 0.19 - 0.055, 0.39, 0.11, 0.13);
-  c.restore();
-  // Anchor the helmet to the nose, leaving the lower face clear.
-  const nose = points[0];
-  if (nose?.visible) {
-    c.save();
-    c.translate(nose.x, nose.y);
-    c.scale(r * 0.57, r * 0.57);
-    c.rotate(
-      Math.atan2(points[12].y - points[11].y, points[12].x - points[11].x) +
-        (points[12].x < points[11].x ? Math.PI : 0),
+    if (age < 0.26)
+      burst(
+        c,
+        x,
+        top + (bottom - top) * 0.42,
+        age * 3.8,
+        "#ff4857",
+        radius * 2,
+      );
+    tag(c, player.name + "  /  OUT", x, top + (bottom - top) * 0.4, "#ff9168");
+  } else {
+    const shield = player?.shieldEnd > now;
+    tag(
+      c,
+      player ? player.name + (shield ? " · SHIELD" : "") : "TAP TO NAME",
+      x,
+      bottom + 12,
+      shield ? "#70faff" : "#ff8993",
     );
-    c.fillStyle = "#132635";
-    c.strokeStyle = "#9ab8c8";
-    c.lineWidth = 0.05;
-    c.beginPath();
-    c.arc(0, -0.28, 1, Math.PI, 2 * Math.PI);
-    c.lineTo(0.93, 0.1);
-    c.lineTo(-0.93, 0.1);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.fillStyle = accent;
-    c.fillRect(-0.83, -0.4, 1.66, 0.3);
-    c.fillStyle = "#fff9";
-    c.fillRect(-0.73, -0.39, 0.48, 0.055);
-    c.restore();
   }
-  tag(c, player?.name || "TAP VEST", x, bottom + 12, accent);
+  c.restore();
 }
 function tag(c, s, x, y, color) {
   c.font = "bold 11px monospace";

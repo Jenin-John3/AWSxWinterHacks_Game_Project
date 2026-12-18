@@ -116,6 +116,26 @@ try {
   console.log("Camera locked on both devices.");
   await Promise.all([action(a, "ready"), action(b, "ready")]);
   await a.waitForSelector("#hud");
+  // Inspect only the transparent game overlay, never camera pixels.
+  await a.waitForFunction(() => {
+    const canvas = document.querySelector("#field");
+    const pixels = canvas
+      .getContext("2d")
+      .getImageData(0, 0, canvas.width, canvas.height).data;
+    let red = 0;
+    for (let i = 0; i < pixels.length; i += 16) {
+      if (
+        pixels[i] > 230 &&
+        pixels[i + 1] < 60 &&
+        pixels[i + 2] < 85 &&
+        pixels[i + 3] > 60 &&
+        pixels[i + 3] < 150
+      )
+        red++;
+    }
+    return red > (pixels.length / 16) * 0.008;
+  });
+  console.log("Translucent red body highlight confirmed.");
   await a.waitForTimeout(3400);
   await b.tap("#pulse");
   await b.waitForSelector("#pulse.on");

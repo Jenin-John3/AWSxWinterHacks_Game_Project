@@ -8,6 +8,7 @@ import {
   distance,
   clamp,
 } from "./map.js";
+import { weaponMotion } from "../motion.js";
 import { buzz } from "../preferences.js";
 import { weather } from "../rules.js";
 import { sound, wind } from "../audio.js";
@@ -30,7 +31,9 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
     display = makeDisplay();
   const weaponStats = GUNS[gun];
   const steps = new Map();
-  let stride = 0;
+  const sway = weaponMotion();
+  let stride = 0,
+    gait = 0;
   function footsteps(now, snapshot, storm) {
     for (const p of snapshot.players) {
       const previous = steps.get(p.id);
@@ -105,7 +108,7 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
       me = { ...p };
       lastShot = -1e5;
       ads = kick = 0;
-      moveLag = 0;
+      moveLag = gait = 0;
     }
     if (fresh) {
       hud.classList.remove("waiting");
@@ -174,7 +177,7 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
     if (!snap) return;
     const now = snap.now + Math.min(t - lastPacket, 300);
     ended = now >= snap.end;
-    input.update(dt, t);
+    input.update(dt);
     const isPlaying = now >= snap.start && !ended && !me.dead;
     if (
       t - lastInput >= 54 ||
@@ -196,7 +199,12 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
       p.tilt += (q.tilt - p.tilt) * blend;
     }
     const target = snap.players[id];
+    const beforeX = me.x,
+      beforeZ = me.z;
     if (isPlaying) advance(me, state, dt * 0.001);
+    // Ignore network corrections and pushing against walls when animating steps.
+    const travel = Math.hypot(me.x - beforeX, me.z - beforeZ);
+    gait += (travel * Math.PI) / 1.23;
     const follow = { ...target };
     if (isPlaying)
       advance(follow, state, Math.min(0.11, (t - lastPacket + 53) * 0.001));
@@ -204,7 +212,7 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
       me.x = target.x;
       me.z = target.z;
     } else move(me, (follow.x - me.x) * blend, (follow.z - me.z) * blend);
-    const motion = isPlaying ? Math.min(1, Math.hypot(state.sx, state.sy)) : 0;
+    const motion = Math.min(1, travel / (dt * 0.0056));
     moveLag += (motion - moveLag) * blend;
     ads += ((state.ads && !me.dead ? 1 : 0) - ads) * (1 - Math.exp(-dt / 69));
     kick *= Math.exp(-dt / 88);
@@ -227,12 +235,14 @@ export function play({ scene, weapon, gun, toast, paused, offline = false }) {
       ads,
       kick,
       motion: moveLag,
+      gait,
     };
     scene.draw({ ...view, storm: storm.intensity });
     weapon?.({
       ...view,
       gun,
-      shot: t - lastShot,
+      ...sway((yaw * 180) / Math.PI, (tilt * 180) / Math.PI, dt),
+      shot: Math.max(0, t - lastShot),
       reload:
         me.reload > now
           ? clamp(1 - (me.reload - now) / weaponStats.reload, 0, 1)

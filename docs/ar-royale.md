@@ -4,8 +4,8 @@
 
 | Mode | How it knows who you are aiming at | End of a life |
 | --- | --- | --- |
-| AR Royale, 2–50 phones | The room assigns each phone a seat. A rival’s virtual helmet and vest represent that seat. GPS only helps place it. | One life. Stop camera and location, follow the standings and wait for a winner. |
-| Camera duel, 2–4 phones | MediaPipe estimates torsos locally. With several rivals, tap a vest to assign a name. Ambiguous matches lose their assignment. | Armour disappears for three seconds. First to three eliminations or the leader after 90 seconds wins. |
+| AR Royale, 2–50 phones | The room assigns each phone a seat. A rival’s virtual avatar represents that seat. GPS only helps place it. | One life. Stop camera and location, follow the standings and wait for a winner. |
+| Camera duel, 2–4 phones | MediaPipe estimates torsos locally. With several rivals, tap a highlighted torso to assign a name. Ambiguous matches lose their assignment. | The red tint disappears for three seconds. First to three eliminations or the leader after 90 seconds wins. |
 | Spiti Relay, up to 8 players | The simulation knows the players’ virtual positions and computes cover and aim. Bots fill gaps. | Respawn and continue until 12 eliminations or the 150-second clock. |
 | Local arena and drills | Offline bots use the local simulation. Solo camera and firing range drills use the online referee. | Practice scores are separate from multiplayer. |
 

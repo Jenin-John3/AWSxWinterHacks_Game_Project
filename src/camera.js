@@ -9,6 +9,7 @@ export class Camera {
     this.poses = [];
     this.mask = null;
     this.layer = null;
+    this.pixels = null;
     this.at = -Infinity;
     this.received = -Infinity;
     this.busy = false;
@@ -135,7 +136,7 @@ export class Camera {
       this.stream?.getVideoTracks()[0]?.readyState === "live"
     );
   }
-  async sample(now, thermal = false) {
+  async sample(now) {
     const v = this.video;
     if (
       this.stopped ||
@@ -161,7 +162,7 @@ export class Camera {
           return;
         }
         this.worker.postMessage(
-          { frame, time: now, thermal: thermal && this.canMask && !prefs.low },
+          { frame, time: now, silhouette: this.canMask && !prefs.low },
           [frame],
         );
       } else if (this.detector) {

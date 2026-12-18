@@ -7,11 +7,12 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ ready: true });
       return;
     }
-    const { frame, time, thermal } = data;
+    const { frame, time, silhouette } = data;
     // The callback owns its WASM memory. Copy only the small display mask
-    // during an active pulse, never the camera image, out of the callback.
+    // when tracking one subject. Never copy the camera image back.
     detector.detectForVideo(frame, time, ({ landmarks, segmentationMasks }) => {
-      const mask = thermal && landmarks.length === 1 && segmentationMasks?.[0];
+      const mask =
+        silhouette && landmarks.length === 1 && segmentationMasks?.[0];
       if (!mask) {
         self.postMessage({ landmarks, time });
         return;

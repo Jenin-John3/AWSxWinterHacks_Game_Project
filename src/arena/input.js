@@ -8,7 +8,7 @@ export function controls(root, blocked, board) {
   const stick = root.querySelector("#stick"),
     knob = stick.firstElementChild;
   const keys = new Set();
-  let thumb, look, trigger, stamp;
+  let thumb, look, trigger;
   const state = {
     yaw: 0,
     tilt: 0,
@@ -25,8 +25,10 @@ export function controls(root, blocked, board) {
   function shift(dx, dy) {
     const r = stick.clientWidth * 0.35,
       ratio = Math.max(1, Math.hypot(dx, dy) / r);
-    strafe = dx / ratio / r;
-    forward = -dy / ratio / r;
+    const length = Math.hypot(dx, dy);
+    const travel = clamp((length / r - 0.065) / 0.935, 0, 1);
+    strafe = length ? (dx / length) * travel : 0;
+    forward = length ? (-dy / length) * travel : 0;
     knob.style.transform =
       "translate(" + dx / ratio + "px," + dy / ratio + "px)";
     stick.classList.toggle("moving", strafe !== 0 || forward !== 0);
@@ -45,7 +47,6 @@ export function controls(root, blocked, board) {
       dy = e.clientY - look.y;
     state.yaw = angle(state.yaw + dx * sensitivity);
     state.tilt = clamp(state.tilt - dy * sensitivity * 0.58, -0.85, 0.85);
-    stamp = performance.now();
     look.x = e.clientX;
     look.y = e.clientY;
   }
@@ -146,7 +147,7 @@ export function controls(root, blocked, board) {
   bind(window, "keyup", (e) => keys.delete(e.code));
   bind(window, "blur", clear);
   bind(document, "visibilitychange", clear);
-  function update(dt, t) {
+  function update(dt) {
     if (blocked()) {
       clear();
       return;
@@ -162,11 +163,7 @@ export function controls(root, blocked, board) {
     const vert = keys.has("ArrowUp") - keys.has("ArrowDown");
     if (vert) {
       state.tilt = clamp(state.tilt + speed * 0.5 * vert, -0.85, 0.85);
-      stamp = t;
     }
-    // Let go after a swipe to return to eye level, unless zoomed in.
-    if (!look && !state.ads && t - stamp > 450)
-      state.tilt *= Math.exp(-dt * 0.004);
     if (Math.abs(state.tilt) < 0.0001) state.tilt = 0;
   }
   return {
