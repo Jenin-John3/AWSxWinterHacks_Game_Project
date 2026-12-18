@@ -34,7 +34,9 @@ namespace Brrcade
                     ui.Label(Solo?"Practice is paused.":"The match continues while this menu is open.",a,215,w,29,Dull,Face.Copy);
                     if(ui.Button(a,278,w,95,Solo?"RESUME PRACTICE":"BACK TO MATCH","Play",Dye.Sun,true,38,true))Close();
                     if(ui.Button(a,407,w*.48f,91,"HOW TO PLAY","Help",Dye.Ice,true,30))Open(Sheet.Help);
-                    if(ui.Button(a+w*.52f,407,w*.48f,91,silent?"SOUND ON":"MUTE SFX",silent?"Sound":"Mute",Dye.Ink,true,29)){
+                    if(Placed){
+                        if(ui.Button(a+w*.52f,407,w*.48f,91,"ADJUST RING","Orbit",Dye.Ice,table.Tracking,28))Open(Sheet.Align);
+                    }else if(ui.Button(a+w*.52f,407,w*.48f,91,silent?"SOUND ON":"MUTE SFX",silent?"Sound":"Mute",Dye.Ink,true,29)){
                         silent=!silent;Save("muted",silent);Settings();
                     }
                     if(Placed){

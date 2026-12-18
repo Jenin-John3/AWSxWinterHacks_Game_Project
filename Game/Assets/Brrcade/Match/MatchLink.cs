@@ -132,7 +132,7 @@ namespace Brrcade
         {
             if(seat<0||seat>2)throw new ArgumentOutOfRangeException(nameof(seat));
             Seat=seat;Code=code??"";
-            hello=new Hello{seat=seat,hero=hero,gear=seat==0?gear:0,layout=layout??new[]{.52f,0,0,0,0}};
+            hello=new Hello{seat=seat,hero=hero,gear=seat==0?gear:0,layout=layout??new[]{.60f,0,0,0,0}};
             Open();
         }
         void Open(){

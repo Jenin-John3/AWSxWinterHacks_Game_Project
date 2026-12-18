@@ -14,11 +14,12 @@ using UnityEngine.Android;
 
 namespace Brrcade
 {
-    public enum Placement { Closed, Starting, Scan, Adjust, PointA, PointB, Review, Anchoring, Locked, Problem }
+    public enum Placement { Closed, Starting, Scan, Adjust, PointA, PointB, EdgeSize, EdgeA, EdgeB, Review, Anchoring, Locked, Problem }
 
     // All tracking data belongs to the local AR session. Only five numbers
     // describing the ring relative to two chosen points cross the network.
-    public sealed class Tabletop : MonoBehaviour
+    [DefaultExecutionOrder(-30)]
+    public sealed partial class Tabletop : MonoBehaviour
     {
         GameObject sessionRoot,originRoot;
         XRManagerSettings manager;
@@ -33,7 +34,7 @@ namespace Brrcade
         Vector3 anchorOffset;
         Quaternion anchorRotation;
         int epoch;
-        float hintUntil,lostAt,started;
+        float hintUntil,lostAt,started,lockAt;
         bool publish,joining,canPlace,providerBusy,byHand,steady;
         Vector3 aim;
         float[] received;
@@ -96,7 +97,6 @@ namespace Brrcade
             if(AimReady)Tap(Eye.pixelRect.center);
         }
         public int SpanCm=>joining?Mathf.RoundToInt(received[1]*100):0;
-        public Pose RingPose=>Confirmed && steady?filtered:RawPose;
         Pose RawPose {
             get{
                 if(Confirmed && anchor){
@@ -110,10 +110,11 @@ namespace Brrcade
         public void Begin(bool host,float[] layout=null)
         {
             End();
-            publish=host;joining=layout!=null;byHand=false;ShowGuide=false;steady=false;
+            publish=host;joining=layout!=null;byHand=false;ShowGuide=false;steady=false;measured=false;ClearPatch();
+            ResetTrim();SaveTrim();
             pose=Pose.identity;A=Vector3.zero;B=Vector3.zero;
             received=layout;
-            Width=joining?layout[0]:.52f;
+            Width=joining?layout[0]:.60f;
             Layout=null;
             Problem=null;Step=Placement.Starting;
             started=Time.unscaledTime;
@@ -219,6 +220,7 @@ namespace Brrcade
             planes=originRoot.AddComponent<ARPlaneManager>();
             planes.requestedDetectionMode=PlaneDetectionMode.Horizontal;
             rays=originRoot.AddComponent<ARRaycastManager>();
+            clouds=originRoot.AddComponent<ARPointCloudManager>();
             anchors=originRoot.AddComponent<ARAnchorManager>();
             originRoot.SetActive(true);sessionRoot.SetActive(true);
         }
@@ -229,10 +231,15 @@ namespace Brrcade
                 if(Time.unscaledTime-started>65f && Application.isFocused)Fail("AR setup timed out. Check camera permission and Google Play Services for AR.");
                 return;
             }
+            if(Step==Placement.Anchoring && Time.unscaledTime-lockAt>7f){
+                epoch++;
+                if(anchor && anchors)anchors.TryRemoveAnchor(anchor);
+                anchor=null;Retry("Hold your phone still and try locking again.");return;
+            }
             if(ARSession.state==ARSessionState.Unsupported){Fail("This device could not start AR tracking.");return;}
             if(!Tracking){
                 if(lostAt==0)lostAt=Time.unscaledTime;
-                canPlace=false;
+                canPlace=false;ClearPatch();
                 return;
             }
             if(Confirmed){
@@ -241,8 +248,15 @@ namespace Brrcade
                 steady=true;
             }
             lostAt=0;
+            if(Measuring){EdgeAim();return;}
             if((Step==Placement.Scan || Step==Placement.PointA || Step==Placement.PointB) && (!canPlace || Time.frameCount%2==0)){
-                canPlace=Spot(Eye.pixelRect.center,out aim,out _);
+                canPlace=Spot(Eye.pixelRect.center,out aim,out var target);
+                if(!canPlace && (Step==Placement.Scan || Step==Placement.PointA)){
+                    var look=Eye.ScreenPointToRay(Eye.pixelRect.center);
+                    FindPatch(look);
+                    canPlace=PatchHit(look,out aim);
+                }
+                Approximate=canPlace && !target && Step!=Placement.PointB;
             }
         }
         static bool Horizontal(ARPlane item)=>item && !item.subsumedBy &&
@@ -293,15 +307,19 @@ namespace Brrcade
                 if(range<.12f || range>6 || range>=nearest || !NearBoundary(candidate,p))continue;
                 pos=p;plane=candidate;nearest=range;
             }
+            if(!plane && PatchHit(ray,out var found)){pos=found;return true;}
             return plane;
         }
         bool Spot(Vector2 screen,out Vector3 p,out ARPlane plane){
             // Once a tracked surface is known at A, the second gesture can
             // establish a direction on that level even at the very edge of
             // a table. B is a reference direction, never a second anchor.
+            if(measured && Step==Placement.Adjust){
+                plane=null;return SurfaceFit.Level(Eye.ScreenPointToRay(screen),A.y,out p);
+            }
             if(Step==Placement.PointB){
                 if(reference && reference.subsumedBy)reference=reference.subsumedBy;
-                if(Horizontal(reference)){
+                if(!reference || Horizontal(reference)){
                     var ray=Eye.ScreenPointToRay(screen);
                     if(ray.direction.y<-.12f && new Plane(Vector3.up,A).Raycast(ray,out float distance) &&
                        distance>.08f && distance<6){
@@ -310,11 +328,16 @@ namespace Brrcade
                     }
                 }
             }
+            if((Step==Placement.Adjust || Step==Placement.PointA && !joining) && !surface){
+                // Drag on the chosen level even when a patch leaves the view.
+                plane=null;
+                return SurfaceFit.Level(Eye.ScreenPointToRay(screen),pose.position.y,out p);
+            }
             return Hit(screen,out p,out plane);
         }
         public void ManualPlacement(){
             if(!joining || !Displaying || Step==Placement.Anchoring)return;
-            byHand=true;canPlace=false;warning=null;Layout=(float[])received.Clone();Step=Placement.Scan;
+            byHand=true;measured=false;canPlace=false;warning=null;Layout=(float[])received.Clone();Step=Placement.Scan;
         }
         public void SwapEnds(){
             if(!joining || Step!=Placement.Review || !Ready)return;
@@ -332,6 +355,7 @@ namespace Brrcade
         }
         public void Tap(Vector2 point,bool drag=false)
         {
+            if(Ready && Measuring && !drag){EdgeTap(point);return;}
             if(!Ready || (Step!=Placement.Scan && Step!=Placement.Adjust &&
                 Step!=Placement.PointA && Step!=Placement.PointB))return;
             if(drag && Step!=Placement.Adjust)return;
@@ -382,10 +406,14 @@ namespace Brrcade
         public void Confirm()
         {
             if(!Ready)return;
-            if(Step==Placement.Adjust && publish){canPlace=false;Step=Placement.PointA;return;}
+            if(Step==Placement.Adjust && publish){
+                if(!measured){canPlace=false;Step=Placement.PointA;return;}
+                Layout=TableFrame.Encode(A,B,pose,Width);Layout[1]=EdgeLength;
+                if(Mathf.Max(Mathf.Abs(Layout[2]),Mathf.Abs(Layout[3]))>5){Hint("Move the ring closer to the marked edge.");return;}
+            }
             if(Step!=Placement.Adjust && Step!=Placement.Review)return;
             if(Layout==null)Layout=joining?(float[])received.Clone():new[]{Width,0,0,0,0};
-            Step=Placement.Anchoring;
+            Step=Placement.Anchoring;lockAt=Time.unscaledTime;
             Lock(epoch);
         }
         async void Lock(int ticket)
@@ -395,12 +423,10 @@ namespace Brrcade
                 if(!anchors || anchors.subsystem==null || !anchors.subsystem.running){
                     Retry("Wait for tracking to settle.");return;
                 }
-                if(surface && surface.trackingState==TrackingState.Tracking && !surface.subsumedBy &&
-                   (!joining || !Pairs)) next=anchors.AttachAnchor(surface,pose);
-                if(!next){
-                    var result=await anchors.TryAddAnchorAsync(pose);
-                    if(result.status.IsSuccess())next=result.value;
-                }
+                // Use the same local session anchor on both sides. Attaching a
+                // ring to an early plane makes it inherit later plane refinements.
+                var result=await anchors.TryAddAnchorAsync(pose);
+                if(result.status.IsSuccess())next=result.value;
                 if(epoch!=ticket || Step!=Placement.Anchoring){
                     if(next && anchors)anchors.TryRemoveAnchor(next);return;
                 }
@@ -408,20 +434,44 @@ namespace Brrcade
                 anchor=next;
                 anchorOffset=anchor.transform.InverseTransformPoint(pose.position);
                 anchorRotation=Quaternion.Inverse(anchor.transform.rotation)*pose.rotation;
-                Step=Placement.Locked;
-                filtered=RawPose;steady=true;lostAt=0;
+                StartCoroutine(SettleAnchor(ticket));
             }catch(Exception){if(ticket==epoch)Retry("Could not create an anchor. Try a more detailed surface.");}
         }
-        void Retry(string issue){Step=Pairs?Placement.Review:Placement.Adjust;Hint(issue);}
+        IEnumerator SettleAnchor(int ticket){
+            float held=0;
+            Pose start=default;
+            while(ticket==epoch && Step==Placement.Anchoring){
+                if(!anchor){Retry("Lost the anchor. Scan a little more of the table.");yield break;}
+                if(!Ready || anchor.trackingState!=TrackingState.Tracking)held=0;
+                else{
+                    var now=new Pose(anchor.transform.position,anchor.transform.rotation);
+                    if(held==0 || (now.position-start.position).sqrMagnitude>.011f*.011f ||
+                       Quaternion.Angle(now.rotation,start.rotation)>1.25f){
+                        start=now;held=Time.unscaledTime;
+                    }
+                    if(Time.unscaledTime-held>=.33f){
+                        Step=Placement.Locked;filtered=RawPose;steady=true;lostAt=0;
+                        // Continue tracking the camera and one anchor. The table,
+                        // raycasts and sparse points are no longer needed.
+                        Detectors(false);yield break;
+                    }
+                }
+                yield return null;
+            }
+        }
+        void Retry(string issue){Step=Pairs && !(publish && measured)?Placement.Review:Placement.Adjust;Hint(issue);}
         public void ResetPoints()
         {
             if(!Displaying || Step==Placement.Anchoring)return;
             if(anchor && anchors)anchors.TryRemoveAnchor(anchor);
-            anchor=null;canPlace=false;warning=null;Layout=null;lostAt=0;steady=false;ShowGuide=false;
+            anchor=null;canPlace=false;warning=null;Layout=null;lostAt=0;steady=false;ShowGuide=false;measured=false;Detectors(true);
             Step=joining && Pairs?Placement.PointA:Placement.Scan;
         }
         public void BackOne(){
             warning=null;canPlace=false;
+            if(Step==Placement.EdgeB){Step=Placement.EdgeA;return;}
+            if(Step==Placement.EdgeSize || Step==Placement.EdgeA){ResetPoints();return;}
+            if(measured){measured=false;Layout=null;Step=Placement.EdgeA;return;}
             if(Step==Placement.Review || Step==Placement.PointB){Step=Placement.PointA;Layout=null;}
             else if(Step==Placement.PointA && !joining)Step=Placement.Adjust;
             else if(byHand){byHand=false;ResetPoints();}
@@ -443,17 +493,23 @@ namespace Brrcade
                 };
                 if(Confirmed && !Tracking)return "Tracking lost. Look back at the original surface.";
                 if(!string.IsNullOrEmpty(warning) && hintUntil>Time.unscaledTime)return warning;
+                if(Measuring){
+                    if(Step==Placement.EdgeA)return joining?"Tap the host’s A. Keep both ends in view.":"Tap one end. Keep the whole edge in view.";
+                    return "Hold still. Tap the other end at B.";
+                }
+                if(Approximate && (Step==Placement.Scan || Step==Placement.PointA))
+                    return Step==Placement.Scan?"Level patch found. Check the height before locking.":"Mark A on this level patch.";
                 if(!canPlace && (Step==Placement.Scan || Step==Placement.PointA) && Time.unscaledTime-started>6){
                     return ((int)((Time.unscaledTime-started)/4))%2==0?
-                        "Tilt down and move sideways about 20 cm.":"Try a brighter spot with visible texture.";
+                        "Tilt down and move sideways about 20 cm.":"Try the edge option on a plain surface.";
                 }
                 return Step switch{
                     Placement.Scan=>canPlace?byHand?"Tap where the host placed the centre.":"Surface found. Tap the table or use the crosshair.":"Move sideways over a desk or floor.",
-                    Placement.Adjust=>joining?"Drag to move. Twist to rotate.":"Drag to move. Pinch to size. Twist to rotate.",
+                    Placement.Adjust=>measured?"Drag the ring into place. Pinch to size. Twist to rotate.":joining?"Drag to move. Twist to rotate.":"Drag to move. Pinch to size. Twist to rotate.",
                     Placement.PointA=>joining?"Tap A first. Match the host’s gold pin.":"Tap A at one end of a book or mat edge.",
                     Placement.PointB=>joining?"Tap the host’s B near the blue arc, "+SpanCm+" cm from A.":"Tap B at the other end of the same edge.",
                     Placement.Review=>joining?"Drag to fine-tune. Twist to line up the sides.":"Check the ring. Show A and B in the lobby.",
-                    Placement.Anchoring=>"Locking the ring to the surface…",
+                    Placement.Anchoring=>"Hold still while the ring settles…",
                     _=>"Ring locked"
                 };
             }
@@ -474,7 +530,7 @@ namespace Brrcade
             if(originRoot){originRoot.SetActive(false);Destroy(originRoot);}
             if(sessionRoot){sessionRoot.SetActive(false);Destroy(sessionRoot);}
             ReleaseProvider();
-            Eye=null;planes=null;rays=null;anchors=null;arSession=null;
+            Eye=null;planes=null;rays=null;clouds=null;anchors=null;arSession=null;ClearPatch();
             lostAt=0;canPlace=false;warning=null;ShowGuide=false;steady=false;Step=Placement.Closed;
         }
         void OnApplicationQuit(){End();}

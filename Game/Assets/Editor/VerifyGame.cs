@@ -55,6 +55,34 @@ namespace Heisenet.Editor
             var midpoint=TableFrame.Resolve(Vector3.zero,Vector3.right*.52f,new[]{.42f,.5f,.25f,0,0});
             Require(Mathf.Abs(midpoint.position.x-.26f)<.0001f,"Midpoint is biased to point A");
             Debug.Log("PASS 1500 synthetic table transforms, independent view controls, midpoint, noise and relocalisation");
+            for(int i=0;i<1200;i++){
+                float length=Next(.14f,.68f);
+                var centre=new Vector3(Next(-1,2),Next(.1f,1.5f),Next(-1,2));
+                var direction=Quaternion.Euler(0,Next(-180,360),0)*Vector3.right;
+                var a=centre-direction*(.5f*length);
+                var b=centre+direction*(.5f*length);
+                var eye=centre+new Vector3(Next(-.27f,.54f),Next(.35f,.59f),Next(-.37f,.74f));
+                var second=eye+new Vector3(Next(-.012f,.024f),Next(-.005f,.01f),Next(-.012f,.024f));
+                var firstRay=new Ray(eye,a-eye);var secondRay=new Ray(second,b-second);
+                Require(SurfaceFit.FromEnds(firstRay,secondRay,length,out var ra,out var rb),"Known length missed");
+                Require(Vector3.Distance(ra,a)<.0001f && Vector3.Distance(rb,b)<.0001f,"Level edge inaccurate");
+            }
+            var down=new Ray(Vector3.up*.46f,Vector3.down);
+            Require(!SurfaceFit.FromEnds(down,down,.3f,out _,out _),"Parallel rays accepted");
+            Require(!SurfaceFit.FromEnds(down,new Ray(Vector3.up,Vector3.up),.3f,out _,out _),"Ceiling edge accepted");
+            Require(!SurfaceFit.FromEnds(down,new Ray(Vector3.right+Vector3.up,Vector3.left+Vector3.down),.3f,out _,out _),"Ambiguous motion accepted");
+            var patch=new Vector3[72];
+            for(int i=0;i<36;i++){
+                patch[i]=new Vector3((i%6-2.5f)*.035f,Next(-.004f,.008f),(i/6-2.5f)*.035f);
+                patch[i+36]=new Vector3(Next(-1,2),Next(-1,.84f),Next(-1,2));
+            }
+            Require(SurfaceFit.Patch(patch,72,down,out var level,out _) && Mathf.Abs(level.y)<.006f,"Missed a flat patch with noise");
+            Require(!SurfaceFit.Patch(patch,8,down,out _,out _),"Sparse features accepted");
+            for(int i=0;i<72;i++)patch[i]=new Vector3((i-36)*.004f,0,0);
+            Require(!SurfaceFit.Patch(patch,72,down,out _,out _),"A single line was accepted as a surface");
+            for(int i=0;i<72;i++)patch[i]=new Vector3((i%9-4)*.024f,(i/9-4)*.026f,.032f);
+            Require(!SurfaceFit.Patch(patch,72,down,out _,out _),"A wall was accepted as a surface");
+            Debug.Log("PASS 1200 known edges with camera translation, noisy points and rejection of lines, walls and ambiguous rays");
         }
         public static void Movement(){
             var f=new Frame{a=new float[64],round=1,phase=2};

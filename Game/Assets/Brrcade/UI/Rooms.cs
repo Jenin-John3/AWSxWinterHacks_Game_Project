@@ -128,6 +128,27 @@ namespace Brrcade
                 ui.Mid(WaitLine,W-260,802,34,Sun,Face.Sport,398);
             }
             if(!table.Tracking)TrackingLost();
+            else if(ui.Button(W-306,630,269,72,"ADJUST","Orbit",Dye.Ink,true,27))Open(Sheet.Align);
+        }
+        void AdjustView(){
+            if(!Placed){Close();return;}
+            ui.Box(C-545,38,1090,104,Alpha(Night,.95f),24);
+            ui.Mid(table.Tracking?"Drag to line up the ring. Twist to turn.":table.Guidance,C,74,30,Paper,Face.Bold,1048);
+            ui.Mid(Live && !Solo?"Only your view changes. The fight continues.":"Only your view changes.",C,115,25,Sky,Face.Copy,1035);
+            if(table.Tracking && table.HasGuide)Pins(true);
+            if(ui.Tile("Back",75,87,76)){table.UndoTrim();Close(from);return;}
+            if(ui.Button(41,753,256,90,"RESET","Again",Dye.Ink,true,29))table.ResetTrim();
+            ui.Box(C-309,747,618,98,Alpha(Night,.97f),26);
+            if(ui.Tile("Minus",C-254,795,79))table.Lift(-1);
+            if(ui.Tile("Plus",C+254,795,79))table.Lift(1);
+            ui.Mid("HEIGHT   /   "+(table.LiftCm>0?"+":"")+table.LiftCm+" cm",C,792,32,Paper,Face.Sport,388);
+            if(ui.Button(W-363,744,320,100,"DONE","Check",Dye.Sun,table.Tracking,33)){Close();return;}
+            if(!table.Tracking)return;
+            int n=input.Fingers(new Rect(12,154,W-24,572),out var a,out _,out _,out float turn);
+            if(n==0)pinchActive=false;
+            if(n==2){pinchActive=true;table.Turn(turn);}
+            if(n==1 && !pinchActive && !a.began && a.delta.sqrMagnitude>.15f)
+                table.Slide(input.ToScreen(a.at-a.delta),input.ToScreen(a.at));
         }
         void Realign(){
             if(Solo && Live){realigning=true;ChooseAR();return;}
@@ -145,6 +166,7 @@ namespace Brrcade
             Go(frame!=null && frame.phase>0?Page.Live:Page.Lobby);
         }
         void TableReadiness(){
+            if(sheet==Sheet.Align)return;
             if(Placed && table.Unstable && !waitingForTable){
                 waitingForTable=true;link.Edit();
             }else if(waitingForTable && (!Placed || table.Tracking)){
@@ -171,7 +193,7 @@ namespace Brrcade
         bool Project(Vector3 world,out Vector2 pos){
             Vector3 p=table.Eye.WorldToScreenPoint(world);
             pos=new Vector2(p.x-input.Area.xMin,input.Area.yMax-p.y)/input.Scale;
-            return p.z>0 && pos.x>=36 && pos.x<=W-36 && pos.y>=147 && pos.y<=709;
+            return p.z>0 && pos.x>=36 && pos.x<=W-36 && pos.y>=143 && (pos.y<=720 || table.Measuring && pos.y<=886 && pos.x<W-386);
         }
         void Pin(Vector2 pos,string text,Color color){
             float flip=pos.y<224?1:-1;
@@ -208,6 +230,22 @@ namespace Brrcade
                 ui.Dot(d.x,d.y,7,Sky);
             }
         }
+        void EdgeOptions(){
+            ui.Cover(Alpha(Night,.68f));
+            ui.Box(C-502,153,1004,648,Alpha(Night,.99f),32);
+            ui.Mid("USE A LEVEL EDGE",C,230,52,Paper,Face.Title,912);
+            ui.Mid("Pick an edge you know the length of. Keep both ends in view.",
+                C,300,28,Frost,Face.Copy,943);
+            if(ui.Button(C-449,351,287,86,"A4 LONG",null,Dye.Ice,true,29))table.ChooseLength(.297f);
+            if(ui.Button(C-143,351,287,86,"A4 SHORT",null,Dye.Ice,true,29))table.ChooseLength(.21f);
+            if(ui.Button(C+163,351,287,86,"30 CM",null,Dye.Ice,true,29))table.ChooseLength(.30f);
+            if(ui.Tile("Minus",C-204,535,85))table.ChooseLength((Round(table.EdgeLength*100)-1)/100);
+            if(ui.Tile("Plus",C+204,535,85))table.ChooseLength((Round(table.EdgeLength*100)+1)/100);
+            ui.Mid((table.EdgeLength*100).ToString("0.#")+" cm",C,529,52,Gold,Face.Sport,289);
+            ui.Mid("An incorrect length will shift the ring.",C,614,27,Frost,Face.Copy,891);
+            if(ui.Button(C-449,661,383,86,"BACK TO SCAN","Back",Dye.Ink,true,29))table.BackOne();
+            else if(ui.Button(C-44,661,494,86,"MARK BOTH ENDS","Check",Dye.Sun,table.Ready,31))table.UseEdge();
+        }
         void Place(){
             var step=table.Step;
             bool waiting=step==Placement.Starting || step==Placement.Problem;
@@ -221,19 +259,22 @@ namespace Brrcade
                 return;
             }
             bool adjust=step==Placement.Adjust,review=step==Placement.Review;
-            bool marks=step==Placement.PointA || step==Placement.PointB;
+            bool edge=table.Measuring;
+            bool marks=step==Placement.PointA || step==Placement.PointB || edge;
             bool locked=step==Placement.Anchoring;
             if(ui.Tile("Back",78,80)) {
-                if(step==Placement.PointB || review || table.Manual || step==Placement.PointA && !table.IsGuest)table.BackOne();
+                if(step==Placement.PointB || review || table.Manual || edge || step==Placement.EdgeSize || step==Placement.PointA && !table.IsGuest)table.BackOne();
                 else Back();
                 return;
             }
             if(ui.Button(W-249,45,204,72,"USE 3D","Orbit",Dye.Ink,true,25)){
                 Enter(false);return;
             }
+            if(step==Placement.EdgeSize){EdgeOptions();return;}
             float top=Min(960,W-577);
             ui.Box(C-top*.5f,40,top,91,Alpha(Deep,.935f),29);
-            ui.Mid(table.Guidance,C,83,31,Paper,Face.Bold,top-38);
+            string guide=edge && table.Ready?(table.EdgeLength*100).ToString("0.#")+" cm   /   "+table.Guidance:table.Guidance;
+            ui.Mid(guide,C,83,31,Paper,Face.Bold,top-38);
             if(table.Ready && (step==Placement.Scan || step==Placement.PointA))SurfaceHint();
             if(table.Ready && step==Placement.PointB && table.IsGuest)DistanceArc();
             if(!table.Ready || step==Placement.Scan || marks){
@@ -248,20 +289,31 @@ namespace Brrcade
                 }
             }
             if(table.Ready && (step==Placement.PointB || review && table.Pairs))Pins(review);
+            if(table.FirstEnd(out var firstEnd) && Project(firstEnd,out var screen))Pin(screen,"A",Gold);
             if(marks || step==Placement.Scan || locked){
                 string line=marks?(table.IsGuest?(step==Placement.PointA?"Ask the host to tap Show A + B.":"Match the same edge, in the same order."):
                     "Choose a clear edge at least 25 cm long."):
                     locked?"Keep the ring in view.":table.Manual?"Stand beside the host and face the same way.":
                     "Green dots show the surface. Check the space is clear.";
-                bool shortcut=marks && table.IsGuest;
-                float left=shortcut?359:50,right=locked?W-50:W-383;
+                bool offer=table.CanMeasure && (step==Placement.Scan || step==Placement.PointA && table.IsGuest);
+                bool shortcut=marks && table.IsGuest && !edge;
+                if(offer && shortcut)line="Mark the host’s gold A.";
+                else if(offer && !table.HasPlane)line="No green dots? Use an edge of known length.";
+                else if(offer && table.Approximate)line="Check this is the table before you continue.";
+                float left=shortcut && offer?665:shortcut || offer?359:50,right=locked?W-50:W-383;
                 float width=Min(969,right-left-24),centre=(left+right)*.5f;
-                ui.Box(centre-width*.5f,745,width,96,Alpha(Deep,.93f),27);
-                ui.Mid(line,centre,790,29,Frost,Face.Bold,width-34);
+                if(!edge){
+                    ui.Box(centre-width*.5f,745,width,96,Alpha(Deep,.93f),27);
+                    ui.Mid(line,centre,790,29,Frost,Face.Bold,width-34);
+                }
                 if(shortcut && ui.Button(39,745,301,91,"PLACE BY HAND","Orbit",Dye.Ink,true,27)){
                     table.ManualPlacement();return;
                 }
-                string label=marks?(step==Placement.PointA?"MARK A":"MARK B"):"PLACE HERE";
+                if(offer && ui.Button(shortcut?354:39,745,shortcut?285:301,91,
+                   shortcut?"MATCH EDGE":"USE AN EDGE","Orbit",Dye.Ice,table.Ready,27)){
+                    table.UseEdge();return;
+                }
+                string label=marks?(step==Placement.PointA || step==Placement.EdgeA?"MARK A":"MARK B"):"PLACE HERE";
                 if(!locked && ui.Button(W-366,743,321,95,label,"Check",Dye.Sun,table.AimReady,32)){
                     table.MarkCentre();return;
                 }
@@ -279,12 +331,13 @@ namespace Brrcade
                 if(review && table.IsGuest && ui.Button(451,749,276,85,"SWAP A / B","Again",Dye.Ink,table.Ready,27))table.SwapEnds();
                 if(adjust && table.IsGuest && ui.Button(453,749,267,85,"FLIP SIDES","Orbit",Dye.Ink,table.Ready,27))
                     table.TransformPreview(1,180);
-                bool pair=mode==Role.Host && !realigning && adjust;
+                bool pair=mode==Role.Host && !realigning && adjust && !table.FromEdge;
                 if(ui.Button(W-516,740,463,102,pair?"MARK TWO POINTS":"LOCK RING",pair?"Arrow":"Lock",Dye.Sun,table.Ready,36))
                     table.Confirm();
             }
             if(!table.Ready || locked || review && !table.IsGuest)return;
-            int n=input.Fingers(new Rect(10,146,W-20,575),out var a,out _,out float factor,out float turn);
+            int n=input.Fingers(new Rect(10,143,W-20,edge?744:578),out var a,out _,out float factor,out float turn);
+            if(edge && a.start.y>720 && a.start.x>W-386)return;
             if(n==0){pinchActive=false;return;}
             if(n==2){
                 pinchActive=true;

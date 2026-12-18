@@ -11,7 +11,7 @@ namespace Brrcade
     public sealed partial class BrrcadeGame : MonoBehaviour
     {
         enum Page { Splash,Home,Pick,Style,Invite,View,Placement,Connecting,Lobby,Live,Failed }
-        enum Sheet { None,Options,Help,About,Break,Leave,Policy }
+        enum Sheet { None,Options,Help,About,Break,Leave,Policy,Align }
         enum Role { Host,Guest,Fan,Practice }
         const string CodeKeys="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         readonly Hands input=new Hands();
@@ -87,6 +87,13 @@ namespace Brrcade
             else Screen.sleepTimeout=SleepTimeout.SystemSetting;
         }
         void Open(Sheet pane){
+            if(pane==Sheet.Align){
+                if(!Placed || !table.Tracking)return;
+                if(page==Page.Lobby && !Fan && !waitingForTable){
+                    waitingForTable=true;link?.Edit();
+                }
+                pinchActive=false;table.ShowGuide=false;table.SaveTrim();
+            }
             from=sheet;sheet=pane;menuSince=Now;ResetInput();input.Block();lesson=0;
         }
         void Close(Sheet pane=Sheet.None){sheet=pane;menuSince=Now;input.Block();ResetInput();}
@@ -210,6 +217,7 @@ namespace Brrcade
             if(table.Step==Placement.Problem && page!=Page.Placement){
                 string reason=table.Problem;table.End();Tip(reason,5);
                 if(page==Page.Failed)canRetry=false;
+                if(sheet==Sheet.Align)Close();
             }
             if(page==Page.Lobby && link!=null && !Fan)TableReadiness();
             if(input.Back && !input.Closed)Back();
@@ -228,7 +236,7 @@ namespace Brrcade
                 gear,page==Page.Style || page==Page.Placement?Seat:-1);
             ui.Begin(clock);
             ui.Off=sheet!=Sheet.None;
-            switch(page){
+            if(sheet!=Sheet.Align)switch(page){
                 case Page.Splash:Splash();break;
                 case Page.Home:Front();break;
                 case Page.Pick:Pick();break;
@@ -242,7 +250,8 @@ namespace Brrcade
                 case Page.Failed:Failed();break;
             }
             ui.Off=false;ui.Opacity=1;ui.Y=0;
-            if(sheet!=Sheet.None)Panel();
+            if(sheet==Sheet.Align)AdjustView();
+            else if(sheet!=Sheet.None)Panel();
             if(link!=null && link.Reconnecting && page!=Page.Live)Banner("Reconnecting to the arena…",Gold,799);
             else if(prompt>Now && sheet==Sheet.None)Banner(notice,Paper,806);
             if(page!=Page.Splash && age>0 && age<.15f)ui.Cover(Alpha(Night,.28f*(1-age/.15f)));
@@ -253,13 +262,15 @@ namespace Brrcade
         }
         void Back(){
             if(sheet!=Sheet.None){
-                if(sheet==Sheet.Help || sheet==Sheet.About || sheet==Sheet.Policy)Close(from);
+                if(sheet==Sheet.Align){table.UndoTrim();Close(from);}
+                else if(sheet==Sheet.Help || sheet==Sheet.About || sheet==Sheet.Policy)Close(from);
                 else Close();
                 return;
             }
             switch(page){
                 case Page.Home:Open(Sheet.Options);break;
                 case Page.Placement:
+                    if(table.Measuring || table.Step==Placement.EdgeSize){table.BackOne();break;}
                     table.End();
                     if(realigning)FinishAlignment();
                     else Go(Page.View);

@@ -16,12 +16,66 @@ namespace Brrcade
         int marker;
         Vector3 referenceA,referenceB;
         bool secondView,sawGuide;
-        int checks;
+        int checks,trimStep;
+        float[] oldLayout;
+        void VerifyTrim(){
+            if(trimStep==0){
+                if(page!=Page.Lobby || !table.Tracking)return;
+                oldLayout=(float[])table.Layout.Clone();fixedPose=table.RingPose;
+            }
+            if(trimStep>0){
+                for(int j=0;j<5;j++)if(oldLayout[j]!=table.Layout[j]){
+                    Debug.LogError("Local alignment changed game measurements");return;
+                }
+            }
+            switch(trimStep){
+                case 0:case 6:case 9:PressAt(W-187,658);break;
+                case 1:case 7:
+                    if(sheet!=Sheet.Align){Debug.LogError("Missing adjustment controls");return;}
+                    Snap("Adjust");PressAt(C+253,793);break;
+                case 2:
+                    if(table.LiftCm!=1){Debug.LogError("Local height change missing");return;}
+                    lastAction=Now;
+                    input.Add(3,new Vector2(C+83,462),new Vector2(C,438),new Vector2(83,24),false,false);
+                    break;
+                case 3:
+                    if(TableFrame.Flat(fixedPose.position-table.RingPose.position).magnitude<.012f){
+                        Debug.LogError("Local drag failed");return;
+                    }
+                    lastAction=Now;
+                    input.Add(1,new Vector2(C-89,422),new Vector2(C-120,455),new Vector2(31,-33),false,false);
+                    input.Add(2,new Vector2(C+89,488),new Vector2(C+120,455),new Vector2(-31,33),false,false);
+                    break;
+                case 4:
+                    if(Quaternion.Angle(fixedPose.rotation,table.RingPose.rotation)<4f){
+                        Debug.LogError("Local rotation failed");return;
+                    }
+                    Snap("Offset");PressAt(73,82);break;
+                case 5:
+                    if(sheet!=Sheet.None || Vector3.Distance(fixedPose.position,table.RingPose.position)>.001f ||
+                       Quaternion.Angle(fixedPose.rotation,table.RingPose.rotation)>.1f){
+                        Debug.LogError("Local adjustment was not rolled back");return;
+                    }
+                    lastAction=Now;break;
+                case 8:PressAt(W-203,790);break;
+                case 10:
+                    if(table.LiftCm!=1){Debug.LogError("Local adjustment was not retained");return;}
+                    PressAt(178,799);break;
+                case 11:PressAt(W-203,790);break;
+                case 12:
+                    if(sheet!=Sheet.None || table.LiftCm!=0){Debug.LogError("Reset alignment failed");return;}
+                    Debug.Log("PASS local trim height, drag, twist, cancel, apply and reset with unchanged room layout");
+                    FinishTest();return;
+            }
+            trimStep++;
+        }
         void MatchSpots(float life,Placement step){
             if(life<2.84f || !table.Ready)return;
-            if(step==Placement.PointA || step==Placement.PointB){
-                Snap(step==Placement.PointA?"MatchA":"MatchB");
-                if(!Project(step==Placement.PointA?referenceA:referenceB,out var xy))return;
+            if(testKind=="xredge" && step==Placement.PointA){PressAt(507,791);return;}
+            if(step==Placement.PointA || step==Placement.PointB || table.Measuring){
+                bool first=step==Placement.PointA || step==Placement.EdgeA;
+                Snap(first?"MatchA":"MatchB");
+                if(!Project(first?referenceA:referenceB,out var xy))return;
                 PressAt(xy.x,xy.y);
             }
             if(step==Placement.Review){
@@ -55,12 +109,14 @@ namespace Brrcade
                 Debug.LogError("XR did not lock in test scene at "+step+" "+table.Guidance);return;
             }
             if(table.Displaying){
+                if(testKind=="xredge")table.WithoutDetectedSurfaces();
                 if(!virtualEye)virtualEye=FindAnyObjectByType<SimulationCameraPoseProvider>();
                 if(virtualEye){
                     if(testKind!="xrfloor")deskFixture.Prepare();
                     float u=lockTime>0?Max(0,Now-lockTime):0;
                     float yaw=lockTime==0?Sin(life*2.4f)*.37f:.025f+Min(u,5.47f)*.56f;
                     float dy=lockTime==0?.045f*Cos(3.2f*life):.078f*Sin(u*1.15f);
+                    if(testKind=="xredge" && lockTime==0 && life>2){yaw=-.18f;dy=.03f;}
                     if(secondView){
                         float scan=1-SmoothStep(0,1,InverseLerp(2.1f,2.6f,life));
                         yaw=PI-.22f+Sin(life*3.8f)*.46f*scan;
@@ -79,6 +135,31 @@ namespace Brrcade
                 if(step==Placement.Problem){Debug.LogError("XR unavailable "+table.Problem);return;}
                 if(!table.Ready)return;
                 if(secondView){MatchSpots(life,step);return;}
+                if(testKind=="xredge"){
+                    if(life<2.6f)return;
+                    if(step==Placement.Scan){Snap("BlankDesk");PressAt(176,789);return;}
+                    if(step==Placement.EdgeSize){Snap("LevelEdge");PressAt(C+188,697);return;}
+                    if(table.Measuring){
+                        bool a=step==Placement.EdgeA;
+                        Snap(a?"EdgeA":"EdgeB");
+                        if(!Project(new Vector3(a?-.15f:.15f,.5f,.212f),out var point)){
+                            Debug.LogError("Measured edge is outside view");return;
+                        }
+                        PressAt(point.x,point.y);return;
+                    }
+                    if(step==Placement.Adjust){
+                        if(!table.FromEdge || Abs(table.RingPose.position.y-.5f)>.012f){
+                            Debug.LogError("Measured edge height was wrong");return;
+                        }
+                        if(testStep==0){
+                            Debug.Log("PASS measured 30 cm edge with no surface detectors, height "+table.RingPose.position.y);
+                            lastAction=Now;testStep++;Snap("EdgePreview");
+                            input.Add(3,new Vector2(C,460),new Vector2(C,285),new Vector2(0,175),false,false);
+                            return;
+                        }
+                        Snap("Dragged");PressAt(W-251,792);return;
+                    }
+                }
                 if(step==Placement.Adjust && testKind!="xrfloor" && Abs(table.RingPose.position.y-.5f)>.035f){table.ResetPoints();return;}
                 if(step==Placement.Scan){
                     if(life>1.5f)Snap("Scanning");
@@ -93,7 +174,7 @@ namespace Brrcade
                         input.Add(1,new Vector2(C-102,446),new Vector2(C-120,455),new Vector2(18,-9),false,false);
                         input.Add(2,new Vector2(C+102,464),new Vector2(C+120,455),new Vector2(-18,9),false,false);
                     }else if(testStep==2){
-                        if(table.Width>=.5f){Debug.LogError("Pinch was not applied");return;}
+                        if(Abs(table.Width-.512f)>.006f){Debug.LogError("Pinch width "+table.Width+" instead of about 51 cm");return;}
                         Snap("Resized");testStep++;PressAt(W-266,791);
                     }
                 }else if(step==Placement.PointA){
@@ -108,6 +189,7 @@ namespace Brrcade
                 }
             }
             if(Placed && table.Tracking){
+                if(testKind=="xrtrim"){VerifyTrim();return;}
                 if(secondView){
                     if(page==Page.Lobby && life>.74f){
                         if(checks<3 || Vector3.Distance(fixedPose.position,table.RingPose.position)>.03f)
@@ -140,7 +222,7 @@ namespace Brrcade
                         Debug.Log("PASS XR Simulation provider, tapped, moved, resized, paired, anchored, observed parallax of "+parallax+" px");
                     }
                     if(Now-lockTime>4.4f){
-                        if(testKind!="xralign"){FinishTest();return;}
+                        if(testKind!="xralign" && testKind!="xredge"){FinishTest();return;}
                         if(page!=Page.Lobby)return;
                         if(!sawGuide){PressAt(W-440,80);sawGuide=true;return;}
                         if(!table.ShowGuide){Debug.LogError("Landmarks were hidden");return;}
