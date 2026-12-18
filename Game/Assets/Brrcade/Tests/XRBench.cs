@@ -59,7 +59,7 @@ namespace Brrcade
                 if(virtualEye){
                     if(testKind!="xrfloor")deskFixture.Prepare();
                     float u=lockTime>0?Max(0,Now-lockTime):0;
-                    float yaw=lockTime==0?Sin(life*2.4f)*.37f:.025f+u*.56f;
+                    float yaw=lockTime==0?Sin(life*2.4f)*.37f:.025f+Min(u,5.47f)*.56f;
                     float dy=lockTime==0?.045f*Cos(3.2f*life):.078f*Sin(u*1.15f);
                     if(secondView){
                         float scan=1-SmoothStep(0,1,InverseLerp(2.1f,2.6f,life));
@@ -82,7 +82,7 @@ namespace Brrcade
                 if(step==Placement.Adjust && testKind!="xrfloor" && Abs(table.RingPose.position.y-.5f)>.035f){table.ResetPoints();return;}
                 if(step==Placement.Scan){
                     if(life>1.5f)Snap("Scanning");
-                    if(life>1.9f && table.HasPlane)PressAt(C,438);
+                    if(life>1.9f && table.AimReady)PressAt(W-209,791);
                 }else if(step==Placement.Adjust){
                     Snap("Preview");
                     if(testStep==0){
@@ -132,7 +132,9 @@ namespace Brrcade
                     Snap("Opposite");
                     var pixels=table.Eye.WorldToScreenPoint(fixedPose.position+fixedPose.rotation*Vector3.right*.118f);
                     var parallax=Vector2.Distance(pixels,firstProjection);
-                    if(parallax<input.PixelsWide*.042f){Debug.LogError("No measurable parallax "+parallax);return;}
+                    // A full orbit eventually returns to the original pixel. Measure
+                    // once on the far side, even when opening a room takes longer.
+                    if(marker==0 && parallax<input.PixelsWide*.042f){Debug.LogError("No measurable parallax "+parallax);return;}
                     if(marker==0){
                         marker=1;
                         Debug.Log("PASS XR Simulation provider, tapped, moved, resized, paired, anchored, observed parallax of "+parallax+" px");

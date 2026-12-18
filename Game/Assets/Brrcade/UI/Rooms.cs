@@ -164,6 +164,18 @@ namespace Brrcade
             if(first)Pin(a,"A",Gold);
             if(second)Pin(b,"B",Sky);
         }
+        void DistanceArc(){
+            // The host shared a distance. The guest supplies the direction by
+            // choosing a real spot on this circle. No camera data leaves AR.
+            int dots=Clamp(RoundToInt(PI*table.TargetLength*92),48,124);
+            for(int i=0;i<dots;i++){
+                float a=i*(PI*2/dots);
+                var location=table.A+new Vector3(Cos(a),0,Sin(a))*table.TargetLength;
+                if(!Project(location,out var d))continue;
+                ui.Dot(d.x,d.y,11,Alpha(Night,.7f));
+                ui.Dot(d.x,d.y,7,Sky);
+            }
+        }
         void Place(){
             var step=table.Step;
             bool waiting=step==Placement.Starting || step==Placement.Problem;
@@ -191,12 +203,13 @@ namespace Brrcade
             ui.Box(C-top*.5f,40,top,91,Alpha(Deep,.935f),29);
             ui.Mid(table.Guidance,C,83,31,Paper,Face.Bold,top-38);
             if(table.Ready && (step==Placement.Scan || step==Placement.PointA))SurfaceHint();
+            if(table.Ready && step==Placement.PointB && table.IsGuest)DistanceArc();
             if(!table.Ready || step==Placement.Scan || marks){
                 Color target=table.HasPlane?Mint:Paper;
                 if(step==Placement.PointB && table.HasPlane && !table.AimMatches)target=Gold;
                 var mid=new Vector2(input.PixelsWide*.5f-input.Area.xMin,input.Area.yMax-input.PixelsTall*.5f)/input.Scale;
                 ui.Dot(mid.x,mid.y,74,Alpha(Night,.45f),7);
-                ui.Dot(mid.x,mid.y,72,target,3);ui.Dot(mid.x,mid.y,11,target);
+                ui.Dot(mid.x,mid.y,72,target,3);ui.Dot(mid.x,mid.y,12,Night);ui.Dot(mid.x,mid.y,8,target);
                 if(step==Placement.PointB && table.HasPlane){
                     ui.Box(mid.x-72,mid.y+51,144,53,Alpha(Night,.9f),18);
                     ui.Mid(table.AimCm+" cm",mid.x,mid.y+76,29,target,Face.Sport,122);
@@ -204,16 +217,21 @@ namespace Brrcade
             }
             if(table.Ready && (step==Placement.PointB || review && table.Pairs))Pins(review);
             if(marks || step==Placement.Scan || locked){
-                string line=marks?(table.IsGuest?"Ask the host to tap SHOW A + B. Use the same two spots.":
-                    "Pick a visible edge about 25 cm or longer. The ring is hidden."):
-                    locked?"Keep the ring in view.":table.Manual?"Stand next to your host, facing the same direction.":
-                    "Green dots mark a detected surface. Check the area is clear.";
+                string line=marks?(table.IsGuest?(step==Placement.PointA?"Ask the host to tap Show A + B.":"Match the same edge, in the same order."):
+                    "Choose a clear edge at least 25 cm long."):
+                    locked?"Keep the ring in view.":table.Manual?"Stand beside the host and face the same way.":
+                    "Green dots show the surface. Check the space is clear.";
                 bool shortcut=marks && table.IsGuest;
-                float centre=shortcut?C-180:C;
-                ui.Box(centre-538,745,1076,96,Alpha(Deep,.93f),27);
-                ui.Mid(line,centre,790,29,Frost,Face.Bold,1024);
-                if(shortcut && ui.Button(C+379,745,334,91,"PLACE BY HAND","Orbit",Dye.Ink,true,29)){
+                float left=shortcut?359:50,right=locked?W-50:W-383;
+                float width=Min(969,right-left-24),centre=(left+right)*.5f;
+                ui.Box(centre-width*.5f,745,width,96,Alpha(Deep,.93f),27);
+                ui.Mid(line,centre,790,29,Frost,Face.Bold,width-34);
+                if(shortcut && ui.Button(39,745,301,91,"PLACE BY HAND","Orbit",Dye.Ink,true,27)){
                     table.ManualPlacement();return;
+                }
+                string label=marks?(step==Placement.PointA?"MARK A":"MARK B"):"PLACE HERE";
+                if(!locked && ui.Button(W-366,743,321,95,label,"Check",Dye.Sun,table.AimReady,32)){
+                    table.MarkCentre();return;
                 }
             }
             if(adjust || review){

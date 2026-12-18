@@ -89,6 +89,11 @@ namespace Brrcade
             return count;
         }
         public bool LongLoss=>Confirmed && lostAt>0 && Time.unscaledTime-lostAt>4;
+        public bool AimReady=>canPlace && Ready && (Step!=Placement.PointB || AimMatches);
+        public float TargetLength=>joining?received[1]:0;
+        public void MarkCentre(){
+            if(AimReady)Tap(Eye.pixelRect.center);
+        }
         public int SpanCm=>joining?Mathf.RoundToInt(received[1]*100):0;
         public Pose RingPose=>Confirmed && steady?filtered:RawPose;
         Pose RawPose {
@@ -235,7 +240,7 @@ namespace Brrcade
                 steady=true;
             }
             lostAt=0;
-            if(!Confirmed && Step!=Placement.Anchoring && Time.frameCount%3==0){
+            if((Step==Placement.Scan || Step==Placement.PointA || Step==Placement.PointB) && (!canPlace || Time.frameCount%2==0)){
                 canPlace=Spot(Eye.pixelRect.center,out aim,out _);
             }
         }
@@ -308,7 +313,7 @@ namespace Brrcade
         }
         public void ManualPlacement(){
             if(!joining || !Displaying || Step==Placement.Anchoring)return;
-            byHand=true;warning=null;Layout=(float[])received.Clone();Step=Placement.Scan;
+            byHand=true;canPlace=false;warning=null;Layout=(float[])received.Clone();Step=Placement.Scan;
         }
         public void SwapEnds(){
             if(!joining || Step!=Placement.Review || !Ready)return;
@@ -330,18 +335,18 @@ namespace Brrcade
                 Step!=Placement.PointA && Step!=Placement.PointB))return;
             if(drag && Step!=Placement.Adjust)return;
             if(!Spot(point,out var p,out var plane)){
-                if(!drag)Hint("Scan this spot sideways until it turns green.");
+                if(!drag)Hint("Move sideways to scan. Aim for a green circle.");
                 return;
             }
             warning=null;
             if(Step==Placement.PointA){
                 if(!joining && Mathf.Abs(p.y-pose.position.y)>.05f){Hint("Mark a point on the ring's surface.");return;}
-                A=p;reference=plane;Step=Placement.PointB;return;
+                A=p;reference=plane;canPlace=false;Step=Placement.PointB;return;
             }
             if(Step==Placement.PointB){
                 if(joining){
                     if(!TableFrame.Direction(A,p,received[1],out var aligned)){
-                        Hint("Tap toward the blue pin, about "+SpanCm+" cm from A.");return;
+                        Hint("Tap the host’s B near the blue arc, "+SpanCm+" cm from A.");return;
                     }
                     p=aligned;
                 }else if(!TableFrame.Pair(A,p,0,out var issue)){Hint(issue);return;}
@@ -376,7 +381,7 @@ namespace Brrcade
         public void Confirm()
         {
             if(!Ready)return;
-            if(Step==Placement.Adjust && publish){Step=Placement.PointA;return;}
+            if(Step==Placement.Adjust && publish){canPlace=false;Step=Placement.PointA;return;}
             if(Step!=Placement.Adjust && Step!=Placement.Review)return;
             if(Layout==null)Layout=joining?(float[])received.Clone():new[]{Width,0,0,0,0};
             Step=Placement.Anchoring;
@@ -411,11 +416,11 @@ namespace Brrcade
         {
             if(!Displaying || Step==Placement.Anchoring)return;
             if(anchor && anchors)anchors.TryRemoveAnchor(anchor);
-            anchor=null;warning=null;Layout=null;lostAt=0;steady=false;ShowGuide=false;
+            anchor=null;canPlace=false;warning=null;Layout=null;lostAt=0;steady=false;ShowGuide=false;
             Step=joining && Pairs?Placement.PointA:Placement.Scan;
         }
         public void BackOne(){
-            warning=null;
+            warning=null;canPlace=false;
             if(Step==Placement.Review || Step==Placement.PointB){Step=Placement.PointA;Layout=null;}
             else if(Step==Placement.PointA && !joining)Step=Placement.Adjust;
             else if(byHand){byHand=false;ResetPoints();}
@@ -442,10 +447,10 @@ namespace Brrcade
                         "Tilt down and move sideways about 20 cm.":"Try a brighter spot with visible texture.";
                 }
                 return Step switch{
-                    Placement.Scan=>canPlace?byHand?"Tap where the host placed the centre.":"Surface found. Tap to place the ring.":"Move sideways over a desk or floor.",
+                    Placement.Scan=>canPlace?byHand?"Tap where the host placed the centre.":"Surface found. Tap the table or use the crosshair.":"Move sideways over a desk or floor.",
                     Placement.Adjust=>joining?"Drag to move. Twist to rotate.":"Drag to move. Pinch to size. Twist to rotate.",
                     Placement.PointA=>joining?"Tap A first. Match the host’s gold pin.":"Tap A at one end of a book or mat edge.",
-                    Placement.PointB=>joining?"Tap toward the blue pin, about "+SpanCm+" cm from A.":"Tap B at the other end of the same edge.",
+                    Placement.PointB=>joining?"Tap the host’s B near the blue arc, "+SpanCm+" cm from A.":"Tap B at the other end of the same edge.",
                     Placement.Review=>joining?"Drag to fine-tune. Twist to line up the sides.":"Check the ring. Show A and B in the lobby.",
                     Placement.Anchoring=>"Locking the ring to the surface…",
                     _=>"Ring locked"
