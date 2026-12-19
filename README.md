@@ -2,9 +2,17 @@
 
 **Team Heisenet · Jenin John S and Monish R**
 
-[Winter Hacks 2026](https://www.wemakedevs.org/aws/winter) · Unity for Android · Playtest 1.3.0
+[Winter Hacks 2026](https://www.wemakedevs.org/aws/winter) · Unity for Android · v1.3.0
 
 Too cold for the field between classes? Turn a desk into a wrestling ring. Two friends box, grapple and slam while the crowd throws snowballs. When the mat freezes over, both fighters want the same cup of chai.
+
+### [Download the Android APK · v1.3.0 · 41 MB](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project/releases/download/v1.3.0/Brrcade-1.3.0.apk)
+
+Android 7+ · ARM64 or ARMv7 · OpenGL ES 3 · Camera optional
+
+[Release notes](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project/releases/tag/v1.3.0) · [SHA-256 checksum](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project/releases/download/v1.3.0/Brrcade-1.3.0.apk.sha256) · [Signature and tests](docs/TESTING.md#apk-identity)
+
+**Already using the private playtest?** The public APK has a new signing key. Uninstall the private build first, even if it also says 1.3.0. Uninstalling clears local settings.
 
 [Try a match](#play-a-match) · [Set up a table](docs/PLAYTEST.md) · [Build the APK](docs/DEVELOPMENT.md) · [Read the entry](docs/ENTRY.md) · [Demo and footage notes](docs/DEMO.md)
 
@@ -12,7 +20,7 @@ Too cold for the field between classes? Turn a desk into a wrestling ring. Two f
 
 ## Play a match
 
-**Install.** Use the team's private `Brrcade-1.3.0.apk` or [build from source](docs/DEVELOPMENT.md). The test APK is 41.0 MB. It targets ARMv7 and ARM64 devices with Android 7 or later and OpenGL ES 3. For an existing team playtest, open the new file in Android's Files app and choose **Update**. Android requires the same signing key. Update every phone in a room to the same release. See the [checksum and test results](docs/TESTING.md#apk-identity).
+**Install.** Open `Brrcade-1.3.0.apk` from Downloads on your Android phone and follow the installation prompts. Use the same release on every phone in a room. Tabletop AR needs a compatible device. You can play the entire game in 3D without camera access.
 
 **Try it alone.** Choose **Practise**, a fighter and a style, then **3D Arena**. You can learn the controls offline without a camera or account. The settings offer 30 and 60 FPS targets.
 

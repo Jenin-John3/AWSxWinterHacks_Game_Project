@@ -8,6 +8,21 @@ The [game](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project/commit/96
 
 ## APK identity
 
+### Public release · 19 December 2026
+
+Use these values for the [GitHub release](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project/releases/tag/v1.3.0). The earlier private build below has a different signature and checksum.
+
+| Check | Public APK |
+| --- | --- |
+| File | [Brrcade-1.3.0.apk](https://github.com/Jenin-John3/AWSxWinterHacks_Game_Project/releases/download/v1.3.0/Brrcade-1.3.0.apk) · 41,001,879 bytes · version code 7 |
+| APK SHA-256 | `2b29ce89d5a4f3a17fc5eae00f47464e84f6761b34df781812f9dc96188f207f` |
+| Signing certificate SHA-256 | `6934a913e87406c7a48edc031b00dbbdf0761617db689c4b134eb9ed50e4d59b` |
+| Verification | Android APK Signature Schemes v2 and v3, one release signer, 16 KiB alignment and a non-debuggable manifest |
+
+The release uses the tested Unity player with a new signing key. We compared the names, lengths and SHA-256 digests of all 534 uncompressed entries against the team playtest. All matched. The installation and gameplay runs below used the private build. To switch to the release, uninstall the private build first. This clears the app's local data.
+
+### Team playtest · 18 December 2026
+
 | Check | Result |
 | --- | --- |
 | Team playtest | `Brrcade-1.3.0.apk` · 41,000,595 bytes · version code 7 |
